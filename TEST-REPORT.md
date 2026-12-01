@@ -1,26 +1,28 @@
-# Build 3 Update 1 — cache consistency verification
+# Build 4 Update 1 — Safari date entry
 
-The preview update versions every script URL, bumps the app cache and bypasses HTTP caching when checking for service worker updates. No database changes are included.
+Replaces the combined native datetime-local event editor with separate date and time text inputs. Accepts MM/DD/YYYY, eight-digit dates and ISO dates, plus 12-hour or 24-hour times. Calendar dates and clocks are validated before conversion into the same stored UTC timestamps. Existing date values are restored into readable text fields when editing.
 
-**Fresh verification:** 10 syntax/asset/cache checks and all 13 facilitator/participant browser + isolated PostgreSQL checks passed. The member check runs at a 390 × 844 viewport, opens My Connect Groups and verifies Group announcements and approved-member content. It also confirms pending members cannot read announcements and leaving removes access. Auth/HTTP are fixtures; this is not an iPhone Safari test.
+Raw partial input, keyboard focus, caret and scroll position survive access refreshes. The editor still disappears during permission checks and after access loss. Account authorization, SQL schema and server policies are unchanged. Every script has a new release URL and the static cache is bumped.
 
-**Live evidence:** the saved Food announcement was returned for Jon Beight’s approved Lafayette membership in a read-only authenticated database check. The iPhone screenshot shows the Build 3 header but lacks the administrator dashboard button. The user reports a Leave group button with no membership badge, meetings or announcements; this is consistent with an older Groups script. Actual iPhone recovery remains to be confirmed after reload.
+Fresh verification: 22 Events browser + isolated PostgreSQL checks, 13 Connect Group browser regressions and 10 syntax/asset/cache checks passed (45 total). New cases cover partial keyboard input across an access refresh, invalid calendar dates, partial date/time pairs, invalid clocks, noon/midnight/24-hour conversion and dated-event editing without changing the stored instant. The mobile editor screenshot was visually inspected. Tests use invented users and intercepted Auth/REST; they do not create real events.
 
-The following is the historical predeployment Build 3 report; its statements about deployment status describe that earlier point in time. Build 3 has since been installed and deployed.
+Native Safari verification and preview deployment are recorded in the delivery response after uploading this package. The original Build 4 installation/release record follows for context; Update 1 needs no database update. Production remains Build 3 Update 1.
 
 ---
 
-# Version 4.0 Alpha 2 Build 3 — verification report
+**Release update:** Build 4 database installation and public preview verification are complete. See RELEASE-STATUS.md for the live checks and remaining limits.
 
-Build 3 implements the Connect Group facilitator dashboard on the verified Build 2 source. All original images, pathway PDF and church directory remain byte-for-byte unchanged. Supabase JavaScript 2.120.0 remains pinned locally.
+# Build 4 — Events and Zeffy reservations
 
-**Status:** client and database setup are implemented and tested locally. No Build 3 SQL has been applied to the live Supabase project; no Build 3 source has been uploaded or deployed. The existing preview remains Build 2.
+**Implemented and verified locally:** public Events page, general Zeffy reservation link, future event listings and administrator create/edit/publish/cancel/archive controls. No real event details or reservation links were invented.
 
-## Account and ministry-tool regression checks
+**Historical state at initial packaging (subsequently resolved; see RELEASE-STATUS.md):** Build 4 database setup has not been installed. The Supabase connector returned internal errors; the dashboard sign-in then required new OAuth approval. Automatic approval review blocked sharing read-only GitHub email addresses with auth.supabase.io without the user's specific permission. Until database installation, the public Zeffy link works and the editor honestly reports the missing setup. Production remains Build 3 Update 1. Preview deployment is verified separately after upload.
 
-22 checks passed. Run timestamp: 2026-12-01T14:28:45.848Z
+91 checks passed against the final source. Database tests use isolated PostgreSQL/PGlite 0.6.1. Browser tests use the real pinned Supabase 2.120.0 client in headless Chrome with every Auth/REST request intercepted; fixture users are invented. No live database records were created or modified.
 
-Real vendored Supabase client in headless Chrome with simulated Auth/REST responses. No live writes.
+## behavior
+
+22 checks passed at 2026-12-01T19:15:54.714Z.
 
 - PASS: Persistent session survives reload and restores approved profile
 - PASS: Expired saved token is refreshed by the actual pinned SDK
@@ -45,11 +47,9 @@ Real vendored Supabase client in headless Chrome with simulated Auth/REST respon
 - PASS: Local worksheets, directory, resources and official branding remain usable
 - PASS: No uncaught browser errors
 
-## Facilitator dashboard browser/database checks
+## facilitator-browser
 
-13 checks passed. Run timestamp: 2026-12-01T14:35:20.408Z
-
-Real vendored client plus actual SQL routines and policies in isolated PostgreSQL (PGlite 0.6.1), driven by browser controls. Auth and HTTP transport are fixtures. No live writes.
+13 checks passed at 2026-12-01T19:15:19.606Z.
 
 - PASS: Facilitator dashboard displays only assigned groups and scoped roster
 - PASS: Unassigned facilitator receives an honest empty state with no private forms
@@ -65,11 +65,9 @@ Real vendored client plus actual SQL routines and policies in isolated PostgreSQ
 - PASS: Mobile facilitator dashboard stays within the viewport
 - PASS: No uncaught browser errors
 
-## PostgreSQL authorization and setup checks
+## database
 
-16 checks passed. Run timestamp: 2026-12-01T14:34:48.848Z
-
-The exact included setup executes against a relevant Build 2 schema fixture with the actual inspected helper functions and RLS policies. Positive and negative checks run with authenticated/anonymous database roles, not only an owner role.
+16 checks passed at 2026-12-01T19:15:01.325Z.
 
 - PASS: Setup executes on PostgreSQL; old subscriptions retain approval
 - PASS: Anonymous, pending and ordinary members cannot enter staff dashboard
@@ -88,34 +86,71 @@ The exact included setup executes against a relevant Build 2 schema fixture with
 - PASS: Direct REST privileges deny account escalation, membership reassignment and cross-group management
 - PASS: A repeated setup is refused atomically without erasing pending statuses/history
 
-## Syntax, assets and cache checks
+## static
 
-9 checks passed. Run timestamp: 2026-12-01T14:35:05.043Z
+10 checks passed at 2026-12-01T19:18:20.596Z.
 
 - PASS: All app, vendor and test JavaScript passes syntax checks
 - PASS: Pinned Supabase UMD bundle matches recorded SHA-256
 - PASS: Every HTML asset exists; pinned SDK loads before account code
+- PASS: Every script uses the same unique release URL to avoid mixed cached builds
 - PASS: Official images, original PDF and church directory are byte-for-byte unchanged from Build 1
 - PASS: Service worker precaches every required app asset including SDK and PDF
-- PASS: Build 3 cache removes old Crossroads cache and preserves unrelated caches
+- PASS: Build 4 cache removes old Crossroads cache and preserves unrelated caches
 - PASS: Service worker never intercepts account/API traffic or verification query URLs
 - PASS: App shell uses network-first fetching
 - PASS: Static app shell falls back to cache offline
 
-## Read-only live inspection
+## events-database
 
-Project `cwpwvintxemnquiemnqw` was inspected with SELECT-only queries for the relevant columns, constraints, role privileges, RLS policies and existing functions. The existing schema has facilitator assignments, meetings and announcements, but lacked group membership approval status and approval history. The setup adds these without assigning real people, promoting roles or sending announcements. The setup uses a dedicated `cf3_private` schema and does not alter permissions on an unrelated existing private schema.
+12 checks passed at 2026-12-01T19:14:42.896Z.
 
-## Visual review
+- PASS: Anonymous visitors read only published and cancelled events
+- PASS: Members, facilitators and unapproved administrators cannot manage events
+- PASS: Only current approved administrators can read draft and archived listings
+- PASS: Blank-date drafts use the supplied general Zeffy link without dummy events
+- PASS: Publishing requires valid dates and end time cannot precede start
+- PASS: Database independently rejects unsafe or non-Zeffy reservation destinations
+- PASS: Revision, timestamps and delete privileges cannot be forged by clients
+- PASS: Optimistic concurrency detects stale edits and server increments revisions
+- PASS: Cancelling preserves public notice; archiving withdraws the event
+- PASS: Stable creation IDs prevent duplicate events after uncertain saves
+- PASS: Live role revocation immediately blocks subsequent SQL writes
+- PASS: Reapplying setup is refused without losing existing event records
 
-The desktop and mobile facilitator screenshots were visually inspected. Branding remains intact and the 390-pixel mobile viewport has no horizontal overflow. The dashboard screenshot fixtures contain invented users. No real account screenshots or private profile contents are included.
+## events-browser
 
-## Package verification
+18 checks passed at 2026-12-01T19:17:41.968Z.
 
-The release ZIP is CRC-tested and each archived file is compared byte-for-byte with the tested source folder. Every package file except SHA256SUMS.txt has a SHA-256 entry in that file. The ZIP's own checksum is supplied separately. Static HTML references and all service-worker-precache assets exist, including facilitator.js, the pinned SDK and the original PDF.
+- PASS: Empty public Events page opens the general Zeffy link without requiring sign-in
+- PASS: Public lists hide drafts, show cancellations, separate past events and escape descriptions
+- PASS: Approved participants and facilitators cannot open the event editor
+- PASS: Administrator creates a private draft with general Zeffy fallback and no date
+- PASS: Administrator edits and publishes event details with device timezone conversion
+- PASS: Cancelling retains a public notice and archiving hides the listing
+- PASS: Unsafe links, missing publication dates and reversed times are blocked before writing
+- PASS: Nonexistent daylight-saving times are rejected instead of silently shifted
+- PASS: Draft survives permission refresh; sign-out and another user cannot inherit it
+- PASS: Late administrator response cannot restore drafts after role removal
+- PASS: Stale event edits preserve draft and cannot overwrite another administrator change
+- PASS: Duplicate submits are blocked and retries reuse the same event creation ID
+- PASS: Retry after an uncertain creation response reuses its ID instead of duplicating a saved event
+- PASS: Missing database setup explains administrator limitation and keeps public Zeffy available
+- PASS: Public request failures retain Zeffy fallback and retry recovers listings
+- PASS: Public listings finish loading across an account refresh without sending a bearer token
+- PASS: Administrator editor and public feed fit a phone viewport
+- PASS: No uncaught browser errors
 
-## Remaining limits
+## Visual inspection
 
-The isolated fixture is not a full clone of the live project, its extensions, triggers, ownership and API settings. Live installation, real account approval, email/redirect behavior, actual multi-device behavior and installed-app acceptance are unverified. Test the setup against a staging copy before a separately authorized live installation. No real facilitator assignments have been created. Assigned facilitators may approve ordinary pending general Crossroads accounts fellowship-wide, but can review membership/manage content only in their assigned groups. Existing subscriptions are preserved as approved; new subscriptions default to pending.
+The public empty state, published event and administrator editor were captured at 390 × 844. The public empty state and editor images were visually inspected. No horizontal overflow was detected. All official images, original pathway PDF and church directory match the original assets byte-for-byte.
 
-Confirmed/cancelled meetings retain the existing public database policy. Announcements appear in-app for approved group members; email/push delivery and private messaging are not implemented. The README documents bounded alpha-scale result lists, history retention, installation order, and data-preserving recovery considerations. The prior 30-second permission refresh interval and fail-closed behavior remain in effect.
+## Verification limits
+
+Live installation still requires inspecting the existing schema and approved administrator helper, then applying BUILD4-SETUP.sql once. The script uses a new cf4_events table and cf4_private trigger schema and refuses to replace existing objects. Do not rerun Build 3 setup against the live project. The full original live schema is not cloned by the isolated fixture. Real Safari/iPhone behavior, Zeffy checkout, actual email delivery and installed-app behavior have not been tested for Build 4.
+
+No attendee data, payments, registration status, email reminders, reservation synchronization or event history viewer is implemented. Event dates are entered in the administrator's device timezone and displayed in each visitor's local timezone. Browser Date chooses the first occurrence of an ambiguous repeated autumn hour; nonexistent spring-forward times are rejected. Public listing loads are bounded to 200 with an explicit limit notice. New listings are fetched by Refresh events; no realtime subscription is added.
+
+## Artifact checks
+
+The ZIP is CRC-tested and every archived file is compared with the tested source bytes. SHA256SUMS.txt covers all other source/package files. A separate checksum covers the ZIP itself. Prior Build 3 setup/tests remain included for reproducibility; follow the current README for deployment.

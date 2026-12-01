@@ -1,4 +1,4 @@
-/* Build 3 retains Build 2 account reliability. Authorization uses server-validated profiles, never user metadata. */
+/* Build 4 retains Build 2 account reliability. Authorization uses server-validated profiles, never user metadata. */
 window.cfAccount = (() => {
 'use strict';
 const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
@@ -56,10 +56,11 @@ async function requireAccess(level='approved'){
  const p=await refresh();if(!p||(level!=='signedIn'&&!p.approved)||(level==='admin'&&p.role!=='admin'))throw Error('Your account does not currently have access.');return p;
 }
 async function req(path,method='GET',body,publicRequest=false){
- const isPublic=publicRequest===true&&method==='GET'&&path.startsWith('/rest/v1/connect_groups?');if(publicRequest&&!isPublic)throw Error('Invalid public request.');
- if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess(path.includes('/rpc/admin_set_access')?'admin':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
+ const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
+ if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.startsWith('/rest/v1/cf4_events'))?'admin':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||!profile.approved))throw Error('Access must be verified before continuing.');
  const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
+ if(path.startsWith('/rest/v1/cf4_events')&&method!=='GET')headers.Prefer='return=representation';
  if(!isPublic){const result=await client.auth.getSession();if(result.error||!result.data.session||!valid(ticket,id)||!fresh())throw Error('Your session changed. Please retry.');headers.Authorization='Bearer '+result.data.session.access_token}
  const response=await timedFetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const data=await response.json().catch(()=>null);if(!isPublic&&!valid(ticket,id))throw Error('Your account changed. Please retry.');
@@ -119,7 +120,8 @@ function render(){
   if(fresh()&&profile.approved)el.insertAdjacentHTML('beforeend','<article data-private><h2>Protected contact access</h2><p>Open Connect Groups to view available contact details.</p></article>');
   if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
   if(fresh()&&profile.approved&&profile.role==='admin'){
-   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.querySelector('#events-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'EventsAdmin'}));
    el.querySelector('#users').onclick=()=>{void loadUsers()};
   }
  }
