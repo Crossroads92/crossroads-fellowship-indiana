@@ -1,3 +1,15 @@
+# Build 4 Update 1 — Safari date entry
+
+The event editor uses separate text boxes for Start date, Start time, End date and End time. Enter a date as MM/DD/YYYY (for example 01/20/2027) or eight digits (01202027). ISO YYYY-MM-DD also works. Enter times such as 10:00 AM, 12:00 PM or 14:30. End date and time are optional together. Dates and times still use the timezone named above the fields.
+
+Typed partial dates, keyboard focus, caret position and scroll position are retained across access refreshes. Private controls are still removed immediately during access verification and stay hidden after role loss. Unsaved event details remain in browser memory and are cleared on reload/sign-out; save as a Draft to keep the event for later editing.
+
+No database setup is required for Update 1. Build 4 is already installed; do not reapply either setup script. All scripts use release URL ?v=4.0-a2-b4-u1 and cache cf-40-alpha2-build4-update1.
+
+The remaining Build 4 instructions below describe the original release; the date-entry instructions above supersede its combined date/time control.
+
+---
+
 # Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 4
 
 Events and Zeffy reservations, built on the tested and published Build 3 Update 1 source. All official branding, the original pathway PDF, church directory, group leadership features, and pinned Supabase 2.120.0 bundle are preserved.

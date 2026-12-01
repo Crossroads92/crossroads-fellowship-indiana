@@ -1,3 +1,15 @@
+# Build 4 Update 1 — Safari date entry
+
+Replaces the combined native datetime-local event editor with separate date and time text inputs. Accepts MM/DD/YYYY, eight-digit dates and ISO dates, plus 12-hour or 24-hour times. Calendar dates and clocks are validated before conversion into the same stored UTC timestamps. Existing date values are restored into readable text fields when editing.
+
+Raw partial input, keyboard focus, caret and scroll position survive access refreshes. The editor still disappears during permission checks and after access loss. Account authorization, SQL schema and server policies are unchanged. Every script has a new release URL and the static cache is bumped.
+
+Fresh verification: 22 Events browser + isolated PostgreSQL checks, 13 Connect Group browser regressions and 10 syntax/asset/cache checks passed (45 total). New cases cover partial keyboard input across an access refresh, invalid calendar dates, partial date/time pairs, invalid clocks, noon/midnight/24-hour conversion and dated-event editing without changing the stored instant. The mobile editor screenshot was visually inspected. Tests use invented users and intercepted Auth/REST; they do not create real events.
+
+Native Safari verification and preview deployment are recorded in the delivery response after uploading this package. The original Build 4 installation/release record follows for context; Update 1 needs no database update. Production remains Build 3 Update 1.
+
+---
+
 **Release update:** Build 4 database installation and public preview verification are complete. See RELEASE-STATUS.md for the live checks and remaining limits.
 
 # Build 4 — Events and Zeffy reservations

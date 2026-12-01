@@ -19,10 +19,36 @@ function toInstant(value,label){
  if(Number.isNaN(d.getTime())||local(d.toISOString())!==value)throw Error(label+' is not a valid local time. Check the date and daylight-saving change.');
  return d.toISOString();
 }
+function inputDates(e){
+ const parts=value=>{const text=local(value);if(!text)return {day:'',clock:''};const [day,clock]=text.split('T'),[year,month,date]=day.split('-'),[hour,minute]=clock.split(':');return {day:month+'/'+date+'/'+year,clock:(Number(hour)%12||12)+':'+minute+' '+(Number(hour)>=12?'PM':'AM')}};
+ const start=parts(e.starts_at),end=parts(e.ends_at);return {start_date:start.day,start_time:start.clock,end_date:end.day,end_time:end.clock};
+}
+function formDate(values,prefix){
+ const dayKey=prefix+'_date',clockKey=prefix+'_time';
+ if(!Object.prototype.hasOwnProperty.call(values,dayKey))return values[prefix==='start'?'starts_at':'ends_at'];
+ const label=prefix==='start'?'Start':'End',day=String(values[dayKey]||'').trim(),clock=String(values[clockKey]||'').trim();
+ if(!day&&!clock)return '';
+ if(!day||!clock)throw Error('Enter both the '+prefix+' date and time, or clear both fields.');
+ let year,month,date,match;
+ if((match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(day))){[,year,month,date]=match}
+ else if((match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(day))){[,month,date,year]=match}
+ else if((match=/^(\d{2})(\d{2})(\d{4})$/.exec(day))){[,month,date,year]=match}
+ else throw Error(label+' date must use MM/DD/YYYY, for example 01/20/2027.');
+ year=Number(year);month=Number(month);date=Number(date);
+ const calendar=new Date(Date.UTC(year,month-1,date));
+ if(year<1000||year>9999||calendar.getUTCFullYear()!==year||calendar.getUTCMonth()!==month-1||calendar.getUTCDate()!==date)throw Error(label+' date is not a valid calendar date.');
+ match=/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i.exec(clock.replace(/\./g,''));
+ if(!match)throw Error(label+' time must look like 10:00 AM or 14:30.');
+ let hour=Number(match[1]),minute=Number(match[2]||0);const meridiem=match[3]?.toUpperCase();
+ if(minute>59||(meridiem?(hour<1||hour>12):hour>23))throw Error(label+' time must look like 10:00 AM or 14:30.');
+ if(meridiem)hour=hour%12+(meridiem==='PM'?12:0);
+ const pad=n=>String(n).padStart(2,'0');
+ return year+'-'+pad(month)+'-'+pad(date)+'T'+pad(hour)+':'+pad(minute);
+}
 let publicGeneration=0,adminGeneration=0,filter='upcoming',busy=false,queued=false,owner='',message='';
 const drafts=new Map();
-function freshDraft(){return {id:crypto.randomUUID(),revision:'',title:'',description:'',starts_at:'',ends_at:'',location:'',reservation_url:'',status:'draft'}}
-function capture(){if(busy)return;const form=adminRoot()?.querySelector('#event-form');if(form&&form.dataset.owner===owner&&owner)drafts.set(owner,{...drafts.get(owner),...Object.fromEntries(new FormData(form))})}
+function freshDraft(){return {id:crypto.randomUUID(),revision:'',title:'',description:'',starts_at:'',ends_at:'',start_date:'',start_time:'',end_date:'',end_time:'',location:'',reservation_url:'',status:'draft'}}
+function capture(){if(busy)return;const form=adminRoot()?.querySelector('#event-form');if(form&&form.dataset.owner===owner&&owner){const focused=document.activeElement,focus=form.contains(focused)&&focused.name&&['INPUT','TEXTAREA'].includes(focused.tagName)?{name:focused.name,start:focused.selectionStart,end:focused.selectionEnd,scrollY:window.scrollY}:drafts.get(owner)?._focus;drafts.set(owner,{...drafts.get(owner),...Object.fromEntries(new FormData(form)),_focus:focus})}}
 function status(text){message=text;const out=adminRoot()?.querySelector('#event-admin-status');if(out)out.textContent=text}
 function manageLink(){const area=root()?.querySelector('#event-admin-access');if(!area)return;area.replaceChildren();if(isAdmin()){const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.private='';b.textContent='Manage events';b.onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'EventsAdmin'}));area.append(b)}}
 function link(label,url){return '<a class="primary" href="'+safe(url)+'" target="_blank" rel="noopener noreferrer">'+safe(label)+'</a>'}
@@ -57,7 +83,7 @@ async function save(values){
  if(busy||!isAdmin()||api.profile.id!==owner)return;
  capture();const acting=owner;let payload;
  try{
-  payload={title:values.title.trim(),description:values.description.trim(),starts_at:toInstant(values.starts_at,'Start time'),ends_at:toInstant(values.ends_at,'End time'),location:values.location.trim(),reservation_url:reservation(values.reservation_url),status:values.status};
+  payload={title:values.title.trim(),description:values.description.trim(),starts_at:toInstant(formDate(values,'start'),'Start time'),ends_at:toInstant(formDate(values,'end'),'End time'),location:values.location.trim(),reservation_url:reservation(values.reservation_url),status:values.status};
   if(!payload.title||payload.title.length>200)throw Error('Enter an event title (up to 200 characters).');
   if(['published','cancelled'].includes(payload.status)&&!payload.starts_at)throw Error('Add a start date and time before publishing or cancelling an event.');
   if(payload.ends_at&&(!payload.starts_at||payload.ends_at<payload.starts_at))throw Error('The end time must be on or after the start time.');
@@ -84,14 +110,15 @@ async function renderAdmin(){
 }
 function drawAdmin(el,rows,limited){
  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'your device timezone',d=drafts.get(owner);
- el.innerHTML='<h1>Manage events</h1><p>Prepare a draft, publish it when ready, or update an existing listing. Reservations are completed on Zeffy.</p><p id="event-admin-status" role="status" aria-live="polite">'+safe(message)+'</p><div class="event-controls"><button type="button" id="event-new">New event</button><button type="button" id="event-reload">Reload event list</button></div><section data-private><h2 id="event-form-heading">'+(d.revision?'Edit event':'New event')+'</h2><form id="event-form" class="event-form" data-owner="'+safe(owner)+'"><input name="id" type="hidden"><input name="revision" type="hidden"><label>Event title<input name="title" required maxlength="200"></label><label>Event description<textarea name="description" rows="4" maxlength="5000"></textarea></label><p class="muted">Enter times in '+safe(zone)+'. Visitors see times in their own device timezone. Dates can be left blank for a draft.</p><label>Start date and time<input name="starts_at" type="datetime-local"></label><label>End date and time (optional)<input name="ends_at" type="datetime-local"></label><label>Event location<input name="location" maxlength="300"></label><label>Zeffy reservation link (optional)<input name="reservation_url" type="url" maxlength="2000" placeholder="Use general Zeffy page"></label><p class="muted">An empty link uses the general Crossroads Zeffy page. Only HTTPS Zeffy links are accepted.</p><label>Listing status<select name="status" aria-label="Listing status"><option value="draft">Draft — administrators only</option><option value="published">Published — visible to everyone</option><option value="cancelled">Cancelled — shown with a cancellation notice</option><option value="archived">Archived — hidden from the public list</option></select></label><button class="primary" type="submit">Save event</button></form></section><section data-private><h2>Event listings</h2>'+(limited?'<p>Showing the 200 newest listings.</p>':'')+'<div id="event-admin-list"></div></section>';
+ el.innerHTML='<h1>Manage events</h1><p>Prepare a draft, publish it when ready, or update an existing listing. Reservations are completed on Zeffy.</p><p id="event-admin-status" role="status" aria-live="polite">'+safe(message)+'</p><div class="event-controls"><button type="button" id="event-new">New event</button><button type="button" id="event-reload">Reload event list</button></div><section data-private><h2 id="event-form-heading">'+(d.revision?'Edit event':'New event')+'</h2><form id="event-form" class="event-form" data-owner="'+safe(owner)+'"><input name="id" type="hidden"><input name="revision" type="hidden"><label>Event title<input name="title" required maxlength="200"></label><label>Event description<textarea name="description" rows="4" maxlength="5000"></textarea></label><p class="muted">Enter times in '+safe(zone)+'. Visitors see times in their own device timezone. Dates can be left blank for a draft.</p><p class="muted">Type a date as MM/DD/YYYY (eight digits also work), and a time such as 10:00 AM or 14:30.</p><div class="event-date-fields"><label>Start date (MM/DD/YYYY)<input name="start_date" type="text" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" autocomplete="off"></label><label>Start time<input name="start_time" type="text" maxlength="12" placeholder="10:00 AM" autocomplete="off"></label><label>End date (optional, MM/DD/YYYY)<input name="end_date" type="text" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" autocomplete="off"></label><label>End time (optional)<input name="end_time" type="text" maxlength="12" placeholder="12:00 PM" autocomplete="off"></label></div><label>Event location<input name="location" maxlength="300"></label><label>Zeffy reservation link (optional)<input name="reservation_url" type="url" maxlength="2000" placeholder="Use general Zeffy page"></label><p class="muted">An empty link uses the general Crossroads Zeffy page. Only HTTPS Zeffy links are accepted.</p><label>Listing status<select name="status" aria-label="Listing status"><option value="draft">Draft — administrators only</option><option value="published">Published — visible to everyone</option><option value="cancelled">Cancelled — shown with a cancellation notice</option><option value="archived">Archived — hidden from the public list</option></select></label><button class="primary" type="submit">Save event</button></form></section><section data-private><h2>Event listings</h2>'+(limited?'<p>Showing the 200 newest listings.</p>':'')+'<div id="event-admin-list"></div></section>';
  const form=el.querySelector('#event-form');for(const [k,v] of Object.entries(d)){const field=form.elements.namedItem(k);if(field)field.value=v??''}
  form.oninput=capture;form.onchange=capture;form.onsubmit=e=>{e.preventDefault();capture();void save({...drafts.get(owner)})};
  el.querySelector('#event-new').onclick=()=>{capture();if(form.elements.title.value&&!confirm('Start a new event? Unsaved changes in this form will be cleared.'))return;drafts.set(owner,freshDraft());message='';drawAdmin(el,rows,limited)};
  el.querySelector('#event-reload').onclick=()=>{capture();void renderAdmin()};
  const list=el.querySelector('#event-admin-list');
- const edit=e=>{capture();drafts.set(owner,{...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),reservation_url:e.reservation_url===ZEFFY?'':e.reservation_url});message='';drawAdmin(el,rows,limited);el.querySelector('#event-form-heading').scrollIntoView({behavior:'smooth',block:'start'})};
+ const edit=e=>{capture();drafts.set(owner,{...e,...inputDates(e),reservation_url:e.reservation_url===ZEFFY?'':e.reservation_url});message='';drawAdmin(el,rows,limited);el.querySelector('#event-form-heading').scrollIntoView({behavior:'smooth',block:'start'})};
  for(const e of rows){const item=document.createElement('article');item.className='event-card';item.innerHTML='<h3>'+safe(e.title)+'</h3><p class="status-badge">'+safe(e.status)+'</p><p>'+safe(format(e.starts_at))+'</p><p>'+safe(e.location)+'</p><p class="event-description">'+safe(e.description)+'</p>';const controls=document.createElement('div');controls.className='event-controls';controls.append(action('Edit event',()=>edit(e)));if(e.status==='published')controls.append(action('Cancel event',()=>{if(confirm('Mark '+e.title+' as cancelled? It will remain visible with a cancellation notice.'))void save({...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),status:'cancelled'})}));if(e.status!=='archived')controls.append(action('Archive event',()=>{if(confirm('Archive '+e.title+' and hide it from public listings?'))void save({...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),status:'archived'})}));item.append(controls);list.append(item)}
+ const focus=d._focus;if(focus){const input=form.elements.namedItem(focus.name);if(input){input.focus({preventScroll:true});if(typeof focus.start==='number')input.setSelectionRange(focus.start,focus.end);if(typeof focus.scrollY==='number')window.scrollTo(0,focus.scrollY)}}
  if(!rows.length)list.textContent='No event listings yet. The public Events page already links to Crossroads Fellowship on Zeffy.';
 }
 window.addEventListener('cf:access',()=>{
