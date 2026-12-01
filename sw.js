@@ -1,1 +1,17 @@
-const CACHE='cf-301';const assets=['./','index.html','app.js','directory.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cf-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('index.html'):Response.error()))))});
+/* Cache only the static app shell. Auth and REST responses are never intercepted. */
+const CACHE='cf-40-alpha2-build3-update1';
+const assets=['./','index.html','app.js','account.js','groups.js','facilitator.js','directory.js','vendor/supabase-2.120.0.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
+assets.push(...assets.filter(asset=>asset.endsWith('.js')).map(asset=>asset+'?v=4.0-a2-b3-u1'));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('cf-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+ if(event.request.method!=='GET')return;
+ const url=new URL(event.request.url);
+ // Only exact, explicitly listed static URLs are cached, including this release’s script versions.
+ if(url.origin!==self.location.origin||url.hash)return;
+ if(!assets.some(asset=>new URL(asset,self.registration.scope).href===url.href))return;
+ event.respondWith(fetch(event.request).then(response=>{
+  if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(event.request,copy)))}
+  return response;
+ }).catch(()=>caches.match(event.request).then(response=>response||Response.error())));
+});

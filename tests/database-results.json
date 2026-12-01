@@ -1,0 +1,70 @@
+{
+  "runAt": "2026-12-01T14:34:48.848Z",
+  "engine": "PGlite 0.6.1 PostgreSQL; isolated data; no live database changes",
+  "results": [
+    {
+      "name": "Setup executes on PostgreSQL; old subscriptions retain approval",
+      "status": "PASS"
+    },
+    {
+      "name": "Anonymous, pending and ordinary members cannot enter staff dashboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Facilitator sees only assigned group; no assignment gives an empty dashboard",
+      "status": "PASS"
+    },
+    {
+      "name": "Facilitator may approve ordinary pending accounts, never self or staff roles",
+      "status": "PASS"
+    },
+    {
+      "name": "New membership requests are pending; cannot self-approve through direct REST columns",
+      "status": "PASS"
+    },
+    {
+      "name": "Cross-group membership review and self-review are denied; stale decisions fail",
+      "status": "PASS"
+    },
+    {
+      "name": "Assigned facilitator creates meetings; outsiders and invalid requests are denied",
+      "status": "PASS"
+    },
+    {
+      "name": "Meeting edits increment revisions and reject stale or cross-group updates",
+      "status": "PASS"
+    },
+    {
+      "name": "Announcements are scoped to approved memberships and cannot spoof authors",
+      "status": "PASS"
+    },
+    {
+      "name": "Declined members may request again; requests to inactive groups are denied",
+      "status": "PASS"
+    },
+    {
+      "name": "Only administrators assign eligible facilitators; assignment removal takes effect immediately",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator oversight includes immutable history of approvals, assignments and content",
+      "status": "PASS"
+    },
+    {
+      "name": "Legacy administrator access changes are audited and revoked staff fail closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Deleting meetings/announcements respects revisions and logs removals",
+      "status": "PASS"
+    },
+    {
+      "name": "Direct REST privileges deny account escalation, membership reassignment and cross-group management",
+      "status": "PASS"
+    },
+    {
+      "name": "A repeated setup is refused atomically without erasing pending statuses/history",
+      "status": "PASS"
+    }
+  ]
+}

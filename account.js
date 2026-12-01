@@ -1,0 +1,153 @@
+/* Build 3 retains Build 2 account reliability. Authorization uses server-validated profiles, never user metadata. */
+window.cfAccount = (() => {
+'use strict';
+const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
+const columns='id,full_name,church_name,ministry_role,role,approved', PERIOD=30000, TIMEOUT=12000;
+let session=null, profile=null, checking=true, busy=false, mode='login', epoch=0, checkedAt=0, pending=null, pendingEpoch=-1, message='', storageWarning='', locallySignedOut=false, storageFailed=false, accessError='';
+const drafts=new Map(), memory=new Map(), root=()=>document.getElementById('account');
+const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fields=value=>Object.fromEntries(['full_name','church_name','ministry_role'].map(k=>[k,String(value?.[k]??'').trim().slice(0,200)]));
+const storage={
+ getItem(k){if(storageFailed)return memory.get(k)??null;try{return localStorage.getItem(k)}catch{storageFailed=true;storageWarning='Browser storage is unavailable. Sign-in lasts only for this visit.';return memory.get(k)??null}},
+ setItem(k,v){memory.set(k,v);try{localStorage.setItem(k,v)}catch{storageFailed=true;storageWarning='Browser storage is unavailable. Sign-in lasts only for this visit.'}},
+ removeItem(k){memory.delete(k);try{localStorage.removeItem(k)}catch{}}
+};
+async function timedFetch(url,options={}){
+ const controller=new AbortController(), abort=()=>controller.abort();
+ if(options.signal?.aborted)controller.abort();options.signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,TIMEOUT);
+ try{return await fetch(url,{...options,cache:'no-store',signal:controller.signal})}
+ finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort)}
+}
+let client=null;
+try{client=window.supabase.createClient(base,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage,storageKey:'cf-auth-cwpwvintxemnquiemnqw',flowType:'implicit'},global:{fetch:timedFetch}})}
+catch{checking=false;message='Account services could not start. Reload to retry. Public tools remain available.'}
+function emit(){window.dispatchEvent(new CustomEvent('cf:access',{detail:{epoch,checking}}));render()}
+function invalidate(){epoch++;profile=null;checkedAt=0;emit()}
+function valid(ticket,id){return ticket===epoch&&session?.user?.id===id}
+function fresh(){return !!profile&&!checking&&Date.now()-checkedAt<PERIOD}
+async function refresh(){
+ if(!client||locallySignedOut)return null;
+ if(pending&&pendingEpoch===epoch)return pending;
+ checking=true;invalidate();const ticket=epoch;pendingEpoch=ticket;
+ const job=(async()=>{try{
+  const saved=await client.auth.getSession();if(ticket!==epoch)return null;if(saved.error)throw saved.error;
+  session=saved.data.session;if(!session){accessError='';return null}const id=session.user.id;
+  const verified=await client.auth.getUser();if(!valid(ticket,id))return null;if(verified.error)throw verified.error;
+  const user=verified.data.user;if(!user||user.id!==id||!user.email_confirmed_at)throw Error('Please confirm your email before using account features.');
+  const result=await client.from('profiles').select(columns).eq('id',id).maybeSingle();
+  if(!valid(ticket,id))return null;if(result.error)throw result.error;let row=result.data;
+  if(!row||row.id!==id)throw Error('Your profile is not available yet. Retry, or contact Crossroads.');
+  // Existing trigger creates only id. Fill blank descriptive fields after email confirmation.
+  // Approval and authorization role are never copied from signup metadata.
+  const registration=user.user_metadata?.cf_signup_profile;
+  if(registration&&typeof registration==='object'){
+   const values=fields(registration),patch=Object.fromEntries(Object.entries(values).filter(([k,v])=>v&&!row[k]));
+   if(Object.keys(patch).length){const savedProfile=await client.from('profiles').update(patch).eq('id',id).select(columns).single();if(!valid(ticket,id))return null;if(savedProfile.error)throw savedProfile.error;row=savedProfile.data}
+   const finished=await client.auth.updateUser({data:{cf_signup_profile:null}});if(!valid(ticket,id))return null;
+   if(finished.error)message='Profile details saved. Registration cleanup will retry on the next check.';
+  }
+  if(!valid(ticket,id))return null;accessError='';profile=Object.freeze({...row,approved:row.approved===true});checkedAt=Date.now();return profile;
+ }catch(error){if(ticket===epoch){profile=null;accessError=error.name==='AbortError'?'Account check timed out. Retry when connected.':(error.message||'Unable to verify account access. Please retry.')}return null}
+ finally{if(ticket===epoch){checking=false;emit()}}})();
+ pending=job;try{return await job}finally{if(pending===job)pending=null}
+}
+async function requireAccess(level='approved'){
+ const p=await refresh();if(!p||(level!=='signedIn'&&!p.approved)||(level==='admin'&&p.role!=='admin'))throw Error('Your account does not currently have access.');return p;
+}
+async function req(path,method='GET',body,publicRequest=false){
+ const isPublic=publicRequest===true&&method==='GET'&&path.startsWith('/rest/v1/connect_groups?');if(publicRequest&&!isPublic)throw Error('Invalid public request.');
+ if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess(path.includes('/rpc/admin_set_access')?'admin':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
+ if(!isPublic&&(!fresh()||!profile.approved))throw Error('Access must be verified before continuing.');
+ const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
+ if(!isPublic){const result=await client.auth.getSession();if(result.error||!result.data.session||!valid(ticket,id)||!fresh())throw Error('Your session changed. Please retry.');headers.Authorization='Bearer '+result.data.session.access_token}
+ const response=await timedFetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await response.json().catch(()=>null);if(!isPublic&&!valid(ticket,id))throw Error('Your account changed. Please retry.');
+ if(!response.ok){if(!isPublic&&[401,403].includes(response.status)){invalidate();void refresh()}const error=Error(data?.message||data?.msg||'Request failed ('+response.status+').');error.code=data?.code;error.status=response.status;throw error}
+ return data;
+}
+function status(text){message=text;const el=document.getElementById('account-status');if(el)el.textContent=[message,accessError].filter(Boolean).join(' ')}
+async function run(action){if(busy)return;busy=true;setButtons();status('Working…');try{await action();if(message==='Working…')status('')}catch(error){status(error.name==='AbortError'?'Request timed out. Please retry.':error.message)}finally{busy=false;render()}}
+function setButtons(){root()?.querySelectorAll('button').forEach(b=>b.disabled=busy)}
+async function signIn(email,password){
+ if(!client)throw Error('Account services unavailable.');
+ locallySignedOut=false;status('');const result=await client.auth.signInWithPassword({email,password});if(result.error)throw result.error;
+ session=result.data.session;await client.auth.startAutoRefresh();invalidate();await refresh();
+}
+async function signUp(email,password,values){
+ if(!client)throw Error('Account services unavailable.');
+ locallySignedOut=false;const result=await client.auth.signUp({email,password,options:{emailRedirectTo:new URL('./',location.href).href.split('#')[0].split('?')[0],data:{cf_signup_profile:fields(values)}}});
+ if(result.error)throw result.error;mode='login';status('Registration submitted. Check your email to confirm, then sign in. Crossroads approval is required for protected features.');
+ // Email confirmation commonly returns no session. Never attempt an anonymous profile write.
+ if(result.data.session){session=result.data.session;invalidate();await refresh()}
+}
+async function signOut(){
+ locallySignedOut=true;accessError='';session=null;checking=false;drafts.clear();invalidate();
+ await client.auth.stopAutoRefresh();
+ let result;try{result=await client.auth.signOut({scope:'local'})}finally{storage.removeItem('cf-auth-cwpwvintxemnquiemnqw');storage.removeItem('cf-auth-cwpwvintxemnquiemnqw-user')}
+
+ if(result.error){status('Unable to finish sign-out. Retry when connected. Private content is hidden.');return}
+ status('Signed out on this device.');
+}
+function render(){
+ const el=root();if(!el)return;
+ const focused=el.contains(document.activeElement)?document.activeElement:null,name=focused?.name,start=focused?.selectionStart,end=focused?.selectionEnd;
+ const form=el.querySelector('#profile-form');if(form&&form.dataset.user===session?.user?.id)drafts.set(form.dataset.user,fields(Object.fromEntries(new FormData(form))));
+ const authForm=el.querySelector('#auth-form'),authValues=authForm?Object.fromEntries(new FormData(authForm)):null;
+ el.innerHTML='<h1>My Account</h1><p class="note">Sign-in stays on this browser between visits. Ministry worksheets remain on this device. Sign out on shared devices.</p>';
+ if(storageWarning)el.insertAdjacentHTML('beforeend','<p class="note">'+safe(storageWarning)+'</p>');
+ if(checking)el.insertAdjacentHTML('beforeend','<p role="status" aria-live="polite">Checking account access…</p>');
+ if(!client){el.insertAdjacentHTML('beforeend','<p role="alert">'+safe(message)+'</p>');return}
+ if(!session){
+  el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<label>Full name<input name="full_name" autocomplete="name" required maxlength="200"></label><label>Church<input name="church_name" autocomplete="organization" required maxlength="200"></label><label>Ministry role<input name="ministry_role" required maxlength="200" placeholder="For example, pastor or ministry leader"></label>':''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form><button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
+  if(authValues)for(const input of el.querySelectorAll('#auth-form input'))input.value=authValues[input.name]||'';
+  el.querySelector('#switch-auth').onclick=()=>{mode=mode==='login'?'register':'login';el.querySelector('#auth-form').reset();status('');render()};
+  el.querySelector('#auth-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),currentMode=mode;void run(()=>currentMode==='register'?signUp(f.get('email').trim(),f.get('password'),Object.fromEntries(f)):signIn(f.get('email').trim(),f.get('password')))};
+ }else{
+  if(profile){
+   const values=drafts.get(profile.id)||profile;
+   el.insertAdjacentHTML('beforeend',`<article><h2>${safe(profile.full_name||session.user.email||'Your profile')}</h2><p>${profile.approved?'Approved account':'Awaiting Crossroads approval'}</p><form id="profile-form" data-user="${safe(profile.id)}">${[['full_name','Full name'],['church_name','Church'],['ministry_role','Ministry role']].map(([k,label])=>`<label>${label}<input name="${k}" value="${safe(values[k])}" maxlength="200"></label>`).join('')}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Saving…':'Save profile'}</button></form></article>`);
+   el.querySelector('#profile-form').onsubmit=e=>{e.preventDefault();const values=fields(Object.fromEntries(new FormData(e.target)));void run(async()=>{
+    const p=await requireAccess('signedIn'),ticket=epoch;
+    const result=await client.from('profiles').update(values).eq('id',p.id).select(columns).single();
+    if(!valid(ticket,p.id))throw Error('Your session changed. Please retry.');if(result.error)throw result.error;
+    drafts.delete(p.id);await refresh();status('Profile saved.');
+   })};
+  }else if(!checking)el.insertAdjacentHTML('beforeend','<p class="note">Private features are hidden until access can be verified.</p>');
+  el.insertAdjacentHTML('beforeend',`<button class="back" id="retry-account" ${busy||checking?'disabled':''}>Refresh account access</button> <button class="back" id="logout" ${busy?'disabled':''}>Sign out</button>`);
+  el.querySelector('#retry-account').onclick=()=>{status('');void refresh()};el.querySelector('#logout').onclick=()=>{void run(signOut)};
+  if(fresh()&&profile.approved)el.insertAdjacentHTML('beforeend','<article data-private><h2>Protected contact access</h2><p>Open Connect Groups to view available contact details.</p></article>');
+  if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
+  if(fresh()&&profile.approved&&profile.role==='admin'){
+   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.querySelector('#users').onclick=()=>{void loadUsers()};
+  }
+ }
+ el.insertAdjacentHTML('beforeend','<p id="account-status" role="status" aria-live="polite">'+safe([message,accessError].filter(Boolean).join(' '))+'</p>');
+ if(name){const input=el.querySelector(`[name="${name}"]`);if(input){input.focus();if(typeof start==='number')input.setSelectionRange(start,end)}}
+}
+async function loadUsers(){
+ if(busy)return;busy=true;setButtons();
+ try{
+  await requireAccess('admin');const ticket=epoch;
+  const rows=await req('/rest/v1/profiles?select='+columns+'&order=created_at.desc'),list=document.getElementById('accounts-list');
+  if(!list||ticket!==epoch||profile?.role!=='admin')return;list.replaceChildren();
+  for(const p of rows){const item=document.createElement('article');item.innerHTML=`<strong>${safe(p.full_name||'Unnamed account')}</strong><p>${safe(p.church_name)} · ${safe(p.ministry_role)}</p><p>${p.approved?'Approved':'Pending'} · ${safe(p.role)}</p>`;
+   if(p.id!==profile.id){const form=document.createElement('form');form.innerHTML=`<label>Role<select name="role">${['member','facilitator','admin'].map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}</select></label><label><input type="checkbox" name="approved" ${p.approved?'checked':''}> Approved</label><button class="primary">Save access</button>`;
+    form.onsubmit=e=>{e.preventDefault();const f=new FormData(form);if(!confirm('Change access for '+(p.full_name||p.id)+'?'))return;void run(async()=>{await req('/rest/v1/rpc/admin_set_access','POST',{target_user:p.id,new_role:f.get('role'),new_approved:f.has('approved')});status('Access updated. Load accounts to review.')})};item.append(form)
+   }list.append(item)
+  }
+ }catch(error){status(error.message)}finally{busy=false;root()?.querySelectorAll('button').forEach(b=>b.disabled=false);const save=root()?.querySelector('#profile-form button');if(save)save.textContent='Save profile'}
+}
+if(client)client.auth.onAuthStateChange((event,next)=>{
+ // Synchronous callback: defer Auth calls to avoid its session lock.
+ if(locallySignedOut&&next)return;if(!next)drafts.clear();session=next;checking=!!next;invalidate();
+ if(next)setTimeout(()=>{void refresh()},0);else{checking=false;emit()}
+});
+window.addEventListener('focus',()=>{void refresh()});window.addEventListener('online',()=>{void refresh()});
+window.addEventListener('offline',()=>{checking=false;invalidate();status('Offline. Private features are hidden until access can be verified.')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
+window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
+setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
+return {render,req,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+})();

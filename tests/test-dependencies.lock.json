@@ -1,0 +1,11 @@
+{
+  "playwright": {
+    "version": "1.62.1"
+  },
+  "@electric-sql/pglite": {
+    "version": "0.6.1",
+    "tarball": "https://registry.npmjs.org/@electric-sql/pglite/-/pglite-0.6.1.tgz",
+    "integrity": "sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw=="
+  },
+  "note": "Test dependencies only. The application uses the separately vendored and locked Supabase bundle."
+}
