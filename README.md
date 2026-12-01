@@ -1,3 +1,5 @@
+Build 3 Update 1: see UPDATE-1.md for the cached-script fix and reload instructions. The original Build 3 database migration has already been applied to the connected project; do not run it again.
+
 # Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 3
 
 Connect Group facilitator dashboard, built on the verified and deployed Build 2 app. All official images, the original pathway booklet, church directory and existing ministry tools are preserved. The Supabase client remains pinned and bundled locally at version 2.120.0. Build 2 session persistence, token renewal, permission refresh and race protections are retained.

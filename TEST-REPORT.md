@@ -1,3 +1,15 @@
+# Build 3 Update 1 — cache consistency verification
+
+The preview update versions every script URL, bumps the app cache and bypasses HTTP caching when checking for service worker updates. No database changes are included.
+
+**Fresh verification:** 10 syntax/asset/cache checks and all 13 facilitator/participant browser + isolated PostgreSQL checks passed. The member check runs at a 390 × 844 viewport, opens My Connect Groups and verifies Group announcements and approved-member content. It also confirms pending members cannot read announcements and leaving removes access. Auth/HTTP are fixtures; this is not an iPhone Safari test.
+
+**Live evidence:** the saved Food announcement was returned for Jon Beight’s approved Lafayette membership in a read-only authenticated database check. The iPhone screenshot shows the Build 3 header but lacks the administrator dashboard button. The user reports a Leave group button with no membership badge, meetings or announcements; this is consistent with an older Groups script. Actual iPhone recovery remains to be confirmed after reload.
+
+The following is the historical predeployment Build 3 report; its statements about deployment status describe that earlier point in time. Build 3 has since been installed and deployed.
+
+---
+
 # Version 4.0 Alpha 2 Build 3 — verification report
 
 Build 3 implements the Connect Group facilitator dashboard on the verified Build 2 source. All original images, pathway PDF and church directory remain byte-for-byte unchanged. Supabase JavaScript 2.120.0 remains pinned locally.
