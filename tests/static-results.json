@@ -1,0 +1,41 @@
+{
+  "runAt": "2026-12-01T14:02:30.394Z",
+  "results": [
+    {
+      "name": "All app, vendor and test JavaScript passes syntax checks",
+      "status": "PASS"
+    },
+    {
+      "name": "Pinned Supabase UMD bundle matches recorded SHA-256",
+      "status": "PASS"
+    },
+    {
+      "name": "Every HTML asset exists; pinned SDK loads before account code",
+      "status": "PASS"
+    },
+    {
+      "name": "Official images, original PDF and church directory are byte-for-byte unchanged from Build 1",
+      "status": "PASS"
+    },
+    {
+      "name": "Service worker precaches every required app asset including SDK and PDF",
+      "status": "PASS"
+    },
+    {
+      "name": "Build 2 cache removes old Crossroads cache and preserves unrelated caches",
+      "status": "PASS"
+    },
+    {
+      "name": "Service worker never intercepts account/API traffic or verification query URLs",
+      "status": "PASS"
+    },
+    {
+      "name": "App shell uses network-first fetching",
+      "status": "PASS"
+    },
+    {
+      "name": "Static app shell falls back to cache offline",
+      "status": "PASS"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "runAt": "2026-12-01T14:03:21.300Z",
+  "environment": "Headless Chrome; actual vendored Supabase 2.120.0; all API traffic mocked; no live writes",
+  "results": [
+    {
+      "name": "Persistent session survives reload and restores approved profile",
+      "status": "PASS"
+    },
+    {
+      "name": "Expired saved token is refreshed by the actual pinned SDK",
+      "status": "PASS"
+    },
+    {
+      "name": "Navigation refreshes permissions and removes demoted admin controls",
+      "status": "PASS"
+    },
+    {
+      "name": "Approval revocation clears private groups synchronously and preserves public groups",
+      "status": "PASS"
+    },
+    {
+      "name": "Public groups survive private API failure and do not send an auth token",
+      "status": "PASS"
+    },
+    {
+      "name": "Profile failure fails closed while public groups remain usable",
+      "status": "PASS"
+    },
+    {
+      "name": "Delayed private response cannot restore contacts after revocation",
+      "status": "PASS"
+    },
+    {
+      "name": "Sign-out wins a delayed profile race and clears persistent session",
+      "status": "PASS"
+    },
+    {
+      "name": "Foreground checks and 30-second periodic checks detect access changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Signup collects name/church/ministry role without an anonymous profile write",
+      "status": "PASS"
+    },
+    {
+      "name": "Post-confirmation signup metadata fills only blank fields and never privileges",
+      "status": "PASS"
+    },
+    {
+      "name": "Verified email callback restores a session and safely completes the profile",
+      "status": "PASS"
+    },
+    {
+      "name": "Join/leave, My Groups, admin reads and profile edits retain existing features",
+      "status": "PASS"
+    },
+    {
+      "name": "Storage denial keeps sign-in usable with a clear persistence limitation",
+      "status": "PASS"
+    },
+    {
+      "name": "Persistent session restores after closing and reopening the browser context",
+      "status": "PASS"
+    },
+    {
+      "name": "Another-tab sign-out removes private access in both tabs",
+      "status": "PASS"
+    },
+    {
+      "name": "Sign-out network failure still clears local credentials and does not restore access",
+      "status": "PASS"
+    },
+    {
+      "name": "Profile edits remain drafts across permission checks without leaking to another user",
+      "status": "PASS"
+    },
+    {
+      "name": "Storage quota failure falls back to memory even when reads still succeed",
+      "status": "PASS"
+    },
+    {
+      "name": "Duplicate registration submissions are blocked while loading",
+      "status": "PASS"
+    },
+    {
+      "name": "Local worksheets, directory, resources and official branding remain usable",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS"
+    }
+  ],
+  "browserErrors": []
+}

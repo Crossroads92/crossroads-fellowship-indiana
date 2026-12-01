@@ -1,0 +1,7 @@
+{
+  "package": "@supabase/supabase-js",
+  "version": "2.120.0",
+  "tarball": "https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.120.0.tgz",
+  "integrity": "sha512-OYTEJXaNElU3rx1lyIIsaA2kiGGN0yKDCWRhoYfL528hHyHAjiHaQw8Hulte+xRTaUkYLOCs2USyaGiL9xgRlA==",
+  "bundleSHA256": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474"
+}
