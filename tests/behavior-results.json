@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T14:03:21.300Z",
+  "runAt": "2026-12-01T14:28:45.848Z",
   "environment": "Headless Chrome; actual vendored Supabase 2.120.0; all API traffic mocked; no live writes",
   "results": [
     {
@@ -51,7 +51,7 @@
       "status": "PASS"
     },
     {
-      "name": "Join/leave, My Groups, admin reads and profile edits retain existing features",
+      "name": "Membership requests/cancellation, My Groups, admin reads and profile edits retain existing features",
       "status": "PASS"
     },
     {

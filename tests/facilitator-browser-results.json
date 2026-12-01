@@ -1,0 +1,59 @@
+{
+  "runAt": "2026-12-01T14:35:20.408Z",
+  "environment": "Headless Chrome + real Supabase 2.120.0 + isolated PostgreSQL/PGlite 0.6.1; mocked Auth and HTTP only",
+  "results": [
+    {
+      "name": "Facilitator dashboard displays only assigned groups and scoped roster",
+      "status": "PASS"
+    },
+    {
+      "name": "Unassigned facilitator receives an honest empty state with no private forms",
+      "status": "PASS"
+    },
+    {
+      "name": "Ordinary members cannot open staff UI through direct navigation",
+      "status": "PASS"
+    },
+    {
+      "name": "Account approval button writes through checked RPC and creates audit history",
+      "status": "PASS"
+    },
+    {
+      "name": "Membership approval and removal update real group access and history",
+      "status": "PASS"
+    },
+    {
+      "name": "Meeting create/edit/cancel and announcement publishing use real database actions",
+      "status": "PASS"
+    },
+    {
+      "name": "Members see confirmed meetings and announcements only after membership approval",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator assignment controls add and remove eligible facilitators",
+      "status": "PASS"
+    },
+    {
+      "name": "Drafts survive permission refresh and never appear under another user",
+      "status": "PASS"
+    },
+    {
+      "name": "Late snapshot cannot restore dashboard after assignment removal",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing server setup shows a clear status and retains public groups",
+      "status": "PASS"
+    },
+    {
+      "name": "Mobile facilitator dashboard stays within the viewport",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS"
+    }
+  ],
+  "browserErrors": []
+}
