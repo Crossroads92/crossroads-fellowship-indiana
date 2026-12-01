@@ -1,0 +1,104 @@
+/* Build 4: public event listings; reservations are completed on Zeffy. */
+window.cfEvents=(()=>{
+'use strict';
+const api=window.cfAccount,ZEFFY='https://www.zeffy.com/en-US/organizations/crossroads-fellowship-2';
+const columns='id,title,description,starts_at,ends_at,location,reservation_url,status,revision,created_at,updated_at';
+const endpoint='/rest/v1/cf4_events',root=()=>document.getElementById('events'),adminRoot=()=>document.getElementById('events-admin');
+const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isAdmin=()=>!!api.profile?.approved&&api.profile.role==='admin';
+const date=x=>x?new Date(x):null;
+const format=x=>{const d=date(x);return d&&!Number.isNaN(d.getTime())?d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})+' '+(new Intl.DateTimeFormat(undefined,{timeZoneName:'short'}).formatToParts(d).find(p=>p.type==='timeZoneName')?.value||''):'Date to be announced'};
+const local=x=>{const d=date(x);return d&&!Number.isNaN(d.getTime())?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):''};
+function reservation(value){
+ const text=String(value||'').trim();if(!text)return ZEFFY;
+ const u=new URL(text);if(u.protocol!=='https:'||!['www.zeffy.com','zeffy.com'].includes(u.hostname)||u.username||u.password||u.port||/[\s<>"\\]/.test(text))throw Error('Use an HTTPS reservation link on zeffy.com, or leave it blank for the Crossroads Zeffy page.');
+ return u.href;
+}
+function toInstant(value,label){
+ if(!value)return null;const d=new Date(value);
+ if(Number.isNaN(d.getTime())||local(d.toISOString())!==value)throw Error(label+' is not a valid local time. Check the date and daylight-saving change.');
+ return d.toISOString();
+}
+let publicGeneration=0,adminGeneration=0,filter='upcoming',busy=false,queued=false,owner='',message='';
+const drafts=new Map();
+function freshDraft(){return {id:crypto.randomUUID(),revision:'',title:'',description:'',starts_at:'',ends_at:'',location:'',reservation_url:'',status:'draft'}}
+function capture(){if(busy)return;const form=adminRoot()?.querySelector('#event-form');if(form&&form.dataset.owner===owner&&owner)drafts.set(owner,{...drafts.get(owner),...Object.fromEntries(new FormData(form))})}
+function status(text){message=text;const out=adminRoot()?.querySelector('#event-admin-status');if(out)out.textContent=text}
+function manageLink(){const area=root()?.querySelector('#event-admin-access');if(!area)return;area.replaceChildren();if(isAdmin()){const b=document.createElement('button');b.type='button';b.className='primary';b.dataset.private='';b.textContent='Manage events';b.onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'EventsAdmin'}));area.append(b)}}
+function link(label,url){return '<a class="primary" href="'+safe(url)+'" target="_blank" rel="noopener noreferrer">'+safe(label)+'</a>'}
+async function render(){
+ const el=root();if(!el)return;const ticket=++publicGeneration;
+ el.innerHTML='<h1>Events</h1><p>Gather for encouragement, learning, and fellowship.</p><article><h2>Find your next gathering</h2><p>Visit Crossroads Fellowship on Zeffy for current events and reservations.</p>'+link('Browse events & reserve on Zeffy',ZEFFY)+'<p class="muted">Opens Zeffy in a new tab. Complete your reservation there.</p></article><div id="event-admin-access"></div><div class="event-controls"><button type="button" id="events-upcoming">Upcoming events</button><button type="button" id="events-past">Past events</button><button type="button" id="events-refresh">Refresh events</button></div><p id="events-status" role="status" aria-live="polite">Loading event details…</p><div id="event-list"></div>';
+ manageLink();el.querySelector('#events-refresh').onclick=()=>{void render()};
+ try{
+  const all=await api.req(endpoint+'?select='+columns+'&status=in.(published,cancelled)&order=starts_at.asc,id.asc&limit=201','GET',undefined,true);
+  if(root()!==el||ticket!==publicGeneration)return;
+  if(!Array.isArray(all))throw Error('Event details could not be read.');
+  const events=all.filter(e=>['published','cancelled'].includes(e.status)&&e.starts_at).slice(0,200);
+  const draw=()=>{
+   if(root()!==el||ticket!==publicGeneration)return;
+   el.querySelector('#events-upcoming').setAttribute('aria-pressed',String(filter==='upcoming'));el.querySelector('#events-past').setAttribute('aria-pressed',String(filter==='past'));
+   const now=Date.now(),items=events.filter(e=>(new Date(e.ends_at||e.starts_at).getTime()>=now)===(filter==='upcoming'));
+   if(filter==='past')items.sort((a,b)=>new Date(b.starts_at)-new Date(a.starts_at));
+   const list=el.querySelector('#event-list');list.replaceChildren();
+   for(const e of items){const item=document.createElement('article');item.className='event-card'+(e.status==='cancelled'?' event-cancelled':'');
+    let url=ZEFFY;try{url=reservation(e.reservation_url)}catch{}
+    item.innerHTML='<h2>'+safe(e.title)+'</h2><p class="event-meta">'+safe(format(e.starts_at))+(e.ends_at?'<br>Ends '+safe(format(e.ends_at)):'')+'</p><p>'+safe(e.location||'Location to be announced')+'</p>'+(e.status==='cancelled'?'<p class="event-status">Cancelled</p>':'')+'<p class="event-description">'+safe(e.description)+'</p>'+(e.status==='published'&&filter==='upcoming'?link(url===ZEFFY?'Find this event on Zeffy':'Reserve on Zeffy',url)+'<p class="muted">Reservations are handled on Zeffy.</p>':'');
+    list.append(item);
+   }
+   el.querySelector('#events-status').textContent=(all.length>200?'Showing up to 200 listings. Visit Zeffy for the full event collection. ':'')+(items.length?'Times are shown in your device timezone.':filter==='past'?'No past event listings yet.':'Event details will be added here. Visit Zeffy for current dates and reservations.');
+  };
+  el.querySelector('#events-upcoming').onclick=()=>{filter='upcoming';draw()};el.querySelector('#events-past').onclick=()=>{filter='past';draw()};draw();
+ }catch(error){if(root()!==el||ticket!==publicGeneration)return;el.querySelector('#events-status').textContent=error.name==='AbortError'?'Event details timed out. You can still open Zeffy or refresh events.':'Event details are temporarily unavailable. You can still open Zeffy or refresh events.'}
+}
+function note(text){const el=adminRoot();if(el)el.innerHTML='<h1>Manage events</h1><p class="note" role="status">'+safe(text)+'</p>'}
+function action(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;b.disabled=busy;return b}
+async function save(values){
+ if(busy||!isAdmin()||api.profile.id!==owner)return;
+ capture();const acting=owner;let payload;
+ try{
+  payload={title:values.title.trim(),description:values.description.trim(),starts_at:toInstant(values.starts_at,'Start time'),ends_at:toInstant(values.ends_at,'End time'),location:values.location.trim(),reservation_url:reservation(values.reservation_url),status:values.status};
+  if(!payload.title||payload.title.length>200)throw Error('Enter an event title (up to 200 characters).');
+  if(['published','cancelled'].includes(payload.status)&&!payload.starts_at)throw Error('Add a start date and time before publishing or cancelling an event.');
+  if(payload.ends_at&&(!payload.starts_at||payload.ends_at<payload.starts_at))throw Error('The end time must be on or after the start time.');
+ }catch(error){status(error.message);return}
+ busy=true;status('Saving event…');adminRoot()?.querySelectorAll('button,input,select,textarea').forEach(x=>x.disabled=true);
+ try{
+  const editing=!!values.revision,path=editing?endpoint+'?id=eq.'+encodeURIComponent(values.id)+'&revision=eq.'+encodeURIComponent(values.revision):endpoint;
+  const result=await api.req(path,editing?'PATCH':'POST',editing?payload:{id:values.id,...payload});
+  if(!Array.isArray(result)||result.length!==1||result[0].id!==values.id)throw Error('This event changed elsewhere. Reload the event list and open the latest version before saving again. Your draft is still available.');
+  if(api.profile?.id===acting){drafts.set(acting,freshDraft());message='Event saved. '+({draft:'This draft is visible only to administrators.',published:'The event is published.',cancelled:'The public event is marked cancelled.',archived:'The event is archived and hidden from the public list.'}[payload.status]||'')}
+ }catch(error){if(owner===acting)message=error.name==='AbortError'?'The request timed out. Reload the event list to check whether it saved before retrying. Your draft is retained.':error.status===409?'This event may already have been saved. Reload the event list before retrying.':error.message}
+ finally{busy=false;if(adminRoot())await renderAdmin()}
+}
+async function renderAdmin(){
+ const el=adminRoot();if(!el)return;if(busy){note('Saving event…');return}capture();const p=api.profile,ticket=++adminGeneration,epoch=api.epoch;
+ if(!p?.approved||p.role!=='admin'){note(api.checking?'Checking administrator access…':'Sign in with an approved administrator account to manage events.');return}
+ if(owner!==p.id){owner=p.id;drafts.clear();message=''}
+ if(!drafts.has(owner))drafts.set(owner,freshDraft());note('Loading event listings…');
+ try{
+  const rows=await api.req(endpoint+'?select='+columns+'&order=created_at.desc,id.asc&limit=201');
+  if(adminRoot()!==el||ticket!==adminGeneration||epoch!==api.epoch||!isAdmin()||api.profile.id!==owner)return;
+  if(!Array.isArray(rows))throw Error('Event listings could not be read.');drawAdmin(el,rows.slice(0,200),rows.length>200);
+ }catch(error){if(adminRoot()!==el||ticket!==adminGeneration||epoch!==api.epoch)return;note(['42P01','PGRST205'].includes(error.code)||error.status===404?'The Events database setup is not installed yet. Public visitors can still use the Crossroads Zeffy link.':error.name==='AbortError'?'Event listings timed out. Please retry.':error.message);el.append(action('Retry event listings',()=>{void renderAdmin()}))}
+}
+function drawAdmin(el,rows,limited){
+ const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'your device timezone',d=drafts.get(owner);
+ el.innerHTML='<h1>Manage events</h1><p>Prepare a draft, publish it when ready, or update an existing listing. Reservations are completed on Zeffy.</p><p id="event-admin-status" role="status" aria-live="polite">'+safe(message)+'</p><div class="event-controls"><button type="button" id="event-new">New event</button><button type="button" id="event-reload">Reload event list</button></div><section data-private><h2 id="event-form-heading">'+(d.revision?'Edit event':'New event')+'</h2><form id="event-form" class="event-form" data-owner="'+safe(owner)+'"><input name="id" type="hidden"><input name="revision" type="hidden"><label>Event title<input name="title" required maxlength="200"></label><label>Event description<textarea name="description" rows="4" maxlength="5000"></textarea></label><p class="muted">Enter times in '+safe(zone)+'. Visitors see times in their own device timezone. Dates can be left blank for a draft.</p><label>Start date and time<input name="starts_at" type="datetime-local"></label><label>End date and time (optional)<input name="ends_at" type="datetime-local"></label><label>Event location<input name="location" maxlength="300"></label><label>Zeffy reservation link (optional)<input name="reservation_url" type="url" maxlength="2000" placeholder="Use general Zeffy page"></label><p class="muted">An empty link uses the general Crossroads Zeffy page. Only HTTPS Zeffy links are accepted.</p><label>Listing status<select name="status" aria-label="Listing status"><option value="draft">Draft — administrators only</option><option value="published">Published — visible to everyone</option><option value="cancelled">Cancelled — shown with a cancellation notice</option><option value="archived">Archived — hidden from the public list</option></select></label><button class="primary" type="submit">Save event</button></form></section><section data-private><h2>Event listings</h2>'+(limited?'<p>Showing the 200 newest listings.</p>':'')+'<div id="event-admin-list"></div></section>';
+ const form=el.querySelector('#event-form');for(const [k,v] of Object.entries(d)){const field=form.elements.namedItem(k);if(field)field.value=v??''}
+ form.oninput=capture;form.onchange=capture;form.onsubmit=e=>{e.preventDefault();capture();void save({...drafts.get(owner)})};
+ el.querySelector('#event-new').onclick=()=>{capture();if(form.elements.title.value&&!confirm('Start a new event? Unsaved changes in this form will be cleared.'))return;drafts.set(owner,freshDraft());message='';drawAdmin(el,rows,limited)};
+ el.querySelector('#event-reload').onclick=()=>{capture();void renderAdmin()};
+ const list=el.querySelector('#event-admin-list');
+ const edit=e=>{capture();drafts.set(owner,{...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),reservation_url:e.reservation_url===ZEFFY?'':e.reservation_url});message='';drawAdmin(el,rows,limited);el.querySelector('#event-form-heading').scrollIntoView({behavior:'smooth',block:'start'})};
+ for(const e of rows){const item=document.createElement('article');item.className='event-card';item.innerHTML='<h3>'+safe(e.title)+'</h3><p class="status-badge">'+safe(e.status)+'</p><p>'+safe(format(e.starts_at))+'</p><p>'+safe(e.location)+'</p><p class="event-description">'+safe(e.description)+'</p>';const controls=document.createElement('div');controls.className='event-controls';controls.append(action('Edit event',()=>edit(e)));if(e.status==='published')controls.append(action('Cancel event',()=>{if(confirm('Mark '+e.title+' as cancelled? It will remain visible with a cancellation notice.'))void save({...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),status:'cancelled'})}));if(e.status!=='archived')controls.append(action('Archive event',()=>{if(confirm('Archive '+e.title+' and hide it from public listings?'))void save({...e,starts_at:local(e.starts_at),ends_at:local(e.ends_at),status:'archived'})}));item.append(controls);list.append(item)}
+ if(!rows.length)list.textContent='No event listings yet. The public Events page already links to Crossroads Fellowship on Zeffy.';
+}
+window.addEventListener('cf:access',()=>{
+ capture();adminGeneration++;manageLink();
+ if(!api.signedIn){owner='';message='';drafts.clear()}
+ if(adminRoot())note(busy?'Saving event…':api.checking?'Checking administrator access…':'Refreshing administrator access…');
+ if(adminRoot()&&!busy&&!queued){queued=true;queueMicrotask(()=>{queued=false;void renderAdmin()})}
+});
+return {render,renderAdmin};
+})();

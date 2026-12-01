@@ -1,58 +1,47 @@
-Build 3 Update 1: see UPDATE-1.md for the cached-script fix and reload instructions. The original Build 3 database migration has already been applied to the connected project; do not run it again.
+# Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 4
 
-# Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 3
+Events and Zeffy reservations, built on the tested and published Build 3 Update 1 source. All official branding, the original pathway PDF, church directory, group leadership features, and pinned Supabase 2.120.0 bundle are preserved.
 
-Connect Group facilitator dashboard, built on the verified and deployed Build 2 app. All official images, the original pathway booklet, church directory and existing ministry tools are preserved. The Supabase client remains pinned and bundled locally at version 2.120.0. Build 2 session persistence, token renewal, permission refresh and race protections are retained.
+## Using Events
 
-## What is included
+Open Events to browse Crossroads Fellowship on Zeffy. The general reservation destination is:
 
-- An assigned-group dashboard with member counts and a roster.
-- General Crossroads account approval for assigned facilitators, without staff-role promotion.
-- Separate group membership requests, approval/decline/removal and member-visible request status.
-- Meeting creation, editing, confirmation, cancellation, completion and deletion, with device-timezone handling and stale-edit checks.
-- In-app announcements with editing/deletion and approved-member visibility.
-- Administrator assignment/removal of eligible facilitators and approval/activity history.
-- Empty states for unassigned facilitators; private screens disappear during permission checks and after access loss. Draft meeting/announcement fields remain in memory, scoped to the current user and group.
-- An atomic, locally tested database setup script and read-only verification queries.
+https://www.zeffy.com/en-US/organizations/crossroads-fellowship-2
 
-## Current status and use
+No dates, individual listings, or reservation links have been invented or imported. Until you add listings, the page points visitors to the Zeffy event collection. Reservations happen in a new Zeffy tab. The app does not collect reservations, take payment, show registration status, or import attendees. No information from the app account is added to the external link.
 
-**Build 3 is packaged and tested, but its database setup has not been applied and it has not been deployed. The existing Vercel preview remains Build 2.**
+## Adding event listings later
 
-Extract the ZIP. The `Crossroads-4.0-Alpha2-build3` folder is the complete static application. There is no app dependency-install or build step. For a local view, run `python3 -m http.server 8080` in that folder and visit `http://localhost:8080`. Do not double-click index.html. Account services require an HTTP(S) origin; this app registers its service worker only over HTTPS.
+Sign in with an approved administrator account. Open Account → Manage events, or Events → Manage events.
 
-For a working dashboard, first review `database/README.md` and authorize/install `database/BUILD3-SETUP.sql` in the intended environment, then use `database/VERIFY-SETUP.sql`. Do not run the files under `tests/` against a real project. No live database writes or account changes were performed to create this package.
+1. Enter a title and optional description, date/time, location, and individual Zeffy reservation link.
+2. Leave the reservation link blank to use the general Crossroads Zeffy page. Only HTTPS links on zeffy.com or www.zeffy.com are accepted.
+3. Save as Draft while preparing details. Drafts and archived listings are visible only to administrators.
+4. Select Published and save to make a dated event public. A start date/time is required to publish.
+5. Cancel event keeps a public cancellation notice and removes that event's reservation button. Archive event hides it from the public list. Archived events can be edited and republished.
 
-When deployment is authorized, copy the entire app folder contents—including `vendor/` and `facilitator.js`—to the existing preview branch. Do not merge into production as part of a preview deployment. Confirm the chosen preview URL remains in the Supabase Auth redirect allowlist before testing email confirmation. Setup and deployment are separate from creating this deliverable.
+Event times are entered in the administrator's device timezone, saved as UTC instants, and displayed in each visitor's device timezone. The editor names the timezone. Nonexistent spring daylight-saving times are rejected. For the repeated autumn hour, the browser's first occurrence is used; choose an unambiguous time or review the displayed time carefully. End time must not precede start time.
 
-An approved facilitator or administrator can then open **My Account → Open facilitator dashboard**. Administrators can select any group; facilitators see only assigned groups. Staff roles are managed through the existing Administrator dashboard in My Account. Group assignments are managed through the new facilitator dashboard. No personal account assignments are guessed or automatically created.
+A stale save is rejected if another administrator has edited the event. Reload the list and open the latest event before reconciling your changes. Unsaved drafts survive permission refresh in memory on the current page; they are not saved across reloads or browser restarts and are cleared on sign-out/account changes. A creation ID is reused after uncertain failures to prevent duplicate creation. If a save times out, reload the list and check the result before retrying.
 
-Ordinary members open **Groups** to request membership, cancel a pending request, see approval status, leave a group, and read posted meetings/announcements after approval. General account approval is still required before requesting group membership. General account approval does not automatically approve a group membership.
+## Database installation
 
-## Verification and reproducible tests
+Build 3 has already been installed in project cwpwvintxemnquiemnqw. Do not reapply database/BUILD3-SETUP.sql.
 
-See `TEST-REPORT.md` and the result files in `tests/` for completed checks and their limits. Account regression tests run the real SDK with simulated API responses. The new dashboard browser tests run the real SDK and the real SQL setup against an isolated PostgreSQL engine; only Auth and HTTP transport are fixtures. No live Supabase writes occur.
+Build 4 adds a separate cf4_events table and cf4_private trigger schema. It does not change account/group tables, memberships, roles, existing event tables, or live event records. Before installing, inspect the live schema and confirm cf4_events and cf4_private do not already exist and public.is_admin() is the current approved-administrator predicate. Then apply database/BUILD4-SETUP.sql once in a transaction and run database/VERIFY-BUILD4.sql. Reapplying is deliberately refused; do not drop existing objects to force installation. No sample events are seeded.
 
-Use Node.js 22 or later. Static/syntax checks:
+The public Events page always retains the general Zeffy link. If setup is missing, it reports that event details are unavailable; the administrator editor explains that setup is required. This fallback does not mean installation has succeeded.
 
-```
-node tests/static.cjs
-```
+## Deployment and cache
 
-The database tests require `@electric-sql/pglite@0.6.1`; browser tests also require `playwright@1.62.1` and Chrome. Install those exact versions in a separate test directory, leaving the static app unchanged. Point the environment variables to the installed package paths:
+The folder is a complete static app; no application build or package installation is required. Upload its contents including vendor/, events.js, and the existing assets to the preview branch. Confirm the Build 4 header, public Zeffy link, account sign-in and administrator editor. Promote to production only after preview acceptance.
 
-```
-PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.cjs node tests/database.cjs
-PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright node tests/behavior.cjs
-PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.cjs PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright node tests/facilitator-browser.cjs
-```
+All scripts have release URLs ending ?v=4.0-a2-b4. Cache cf-40-alpha2-build4 replaces prior Crossroads caches and includes those exact script URLs. Auth/API responses and callback URLs are excluded. Offline static tools may load, but event data needs a connection. Public event requests use the publishable key without the saved user's bearer token; draft access and writes require a freshly checked administrator session and database RLS.
 
-The default Chrome path is `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. Override it with `CHROME_PATH` elsewhere. The browser suites open temporary local servers and intercept all Supabase calls. Keep that interception enabled. Test fixtures contain invented users and are not live credentials. `tests/test-dependencies.lock.json` records test package versions and the downloaded database test package integrity.
+## Tests and limits
 
-## Reliability and limitations
+See TEST-REPORT.md and tests/*-results.json for exact runs. Tests use invented users and isolated PostgreSQL/PGlite 0.6.1 with the real pinned Supabase client. All remote Auth/REST calls are intercepted in browser tests. Never run fixture schema files against a live project.
 
-Sessions remain browser/origin-specific. Permission checks run on app navigation, foreground/focus, reconnect, pageshow and every 30 seconds while visible. Private views are removed during verification, backgrounding, offline transitions and failure. Server-side checks and RLS enforce actual writes and reads. Assignment changes are detected on the next refresh/check; there is no Realtime subscription. Local worksheets are not encrypted or synced. Sign out on shared devices.
+Run static checks with node tests/static.cjs. Database checks use PGLITE_MODULE pointing to @electric-sql/pglite 0.6.1 dist/index.cjs. Browser checks additionally use PLAYWRIGHT_MODULE pointing to playwright 1.62.1 and the existing Chrome installation. Run tests/events-database.cjs, tests/events-browser.cjs, tests/database.cjs, tests/facilitator-browser.cjs, and tests/behavior.cjs. These checks do not verify actual email delivery, live Zeffy checkout, or an installed iPhone app. Events have no Realtime subscription; use Refresh events to fetch newly published details. Listing loads are bounded to 200 entries with an explicit notice when the bound is reached. There is no attendee list, reservation sync, payment integration, email reminder, or event edit-history viewer in Build 4.
 
-The new static cache is `cf-40-alpha2-build3`. It contains the complete app shell and local SDK and removes older Crossroads caches. Account/API responses are never cached. Public groups need a network connection; cached static ministry tools can remain usable offline.
-
-Real SMTP, redirect allowlisting, live account provisioning, multi-device session behavior, installed iOS/Android behavior, and the full project's database deployment environment have not been tested. The database fixture covers the relevant inspected tables/helpers/policies and does not represent every live extension/trigger/integration. Confirmed/cancelled meeting records retain their existing public database visibility. Announcements do not send email or push notifications. See the database README for authorization decisions, query limits and recovery considerations.
+The original Build 3/Update 1 SQL and source fixtures remain included for reproducibility and fresh installations; the Build 4 instructions above take precedence for the current project. Do not run earlier setup scripts against the already configured live project.
