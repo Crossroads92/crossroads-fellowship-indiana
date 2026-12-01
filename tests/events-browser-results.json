@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T19:17:41.968Z",
+  "runAt": "2026-12-01T19:39:50.806Z",
   "environment": "Headless Chrome + Supabase 2.120.0 + isolated PostgreSQL/PGlite 0.6.1; fixture Auth and HTTP only",
   "results": [
     {
@@ -52,6 +52,22 @@
     },
     {
       "name": "Retry after an uncertain creation response reuses its ID instead of duplicating a saved event",
+      "status": "PASS"
+    },
+    {
+      "name": "Partial keyboard date survives an access refresh with focus, caret and scroll restored",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid calendar dates, partial date/time pairs and invalid clocks stay editable without writes",
+      "status": "PASS"
+    },
+    {
+      "name": "Typed dates support 24-hour time and distinguish noon from midnight",
+      "status": "PASS"
+    },
+    {
+      "name": "Editing a dated event restores readable date/time fields and preserves the saved instant",
       "status": "PASS"
     },
     {
