@@ -1,6 +1,6 @@
 /* Cache only the static app shell. Auth and REST responses are never intercepted. */
-const CACHE='cf-40-alpha2-build2';
-const assets=['./','index.html','app.js','account.js','groups.js','directory.js','vendor/supabase-2.120.0.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
+const CACHE='cf-40-alpha2-build3';
+const assets=['./','index.html','app.js','account.js','groups.js','facilitator.js','directory.js','vendor/supabase-2.120.0.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('cf-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

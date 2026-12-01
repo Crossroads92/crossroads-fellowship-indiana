@@ -1,4 +1,4 @@
-/* Build 2. Authorization uses server-validated profiles, never user metadata. */
+/* Build 3 retains Build 2 account reliability. Authorization uses server-validated profiles, never user metadata. */
 window.cfAccount = (() => {
 'use strict';
 const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
@@ -63,7 +63,7 @@ async function req(path,method='GET',body,publicRequest=false){
  if(!isPublic){const result=await client.auth.getSession();if(result.error||!result.data.session||!valid(ticket,id)||!fresh())throw Error('Your session changed. Please retry.');headers.Authorization='Bearer '+result.data.session.access_token}
  const response=await timedFetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const data=await response.json().catch(()=>null);if(!isPublic&&!valid(ticket,id))throw Error('Your account changed. Please retry.');
- if(!response.ok){if(!isPublic&&[401,403].includes(response.status)){invalidate();void refresh()}throw Error(data?.message||data?.msg||'Request failed ('+response.status+').')}
+ if(!response.ok){if(!isPublic&&[401,403].includes(response.status)){invalidate();void refresh()}const error=Error(data?.message||data?.msg||'Request failed ('+response.status+').');error.code=data?.code;error.status=response.status;throw error}
  return data;
 }
 function status(text){message=text;const el=document.getElementById('account-status');if(el)el.textContent=[message,accessError].filter(Boolean).join(' ')}
@@ -117,6 +117,7 @@ function render(){
   el.insertAdjacentHTML('beforeend',`<button class="back" id="retry-account" ${busy||checking?'disabled':''}>Refresh account access</button> <button class="back" id="logout" ${busy?'disabled':''}>Sign out</button>`);
   el.querySelector('#retry-account').onclick=()=>{status('');void refresh()};el.querySelector('#logout').onclick=()=>{void run(signOut)};
   if(fresh()&&profile.approved)el.insertAdjacentHTML('beforeend','<article data-private><h2>Protected contact access</h2><p>Open Connect Groups to view available contact details.</p></article>');
+  if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
   if(fresh()&&profile.approved&&profile.role==='admin'){
    el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
    el.querySelector('#users').onclick=()=>{void loadUsers()};

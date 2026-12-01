@@ -1,58 +1,56 @@
-# Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 2
+# Crossroads Fellowship Indiana — Version 4.0 Alpha 2 Build 3
 
-Account Reliability. Built from the supplied Build 1 files. Official horizontal, vertical, icon and pathway images and the original pathway booklet are included unchanged. Existing ministry worksheets, church directory, resources, events and account/group features are preserved. Build 3 is deferred.
+Connect Group facilitator dashboard, built on the verified and deployed Build 2 app. All official images, the original pathway booklet, church directory and existing ministry tools are preserved. The Supabase client remains pinned and bundled locally at version 2.120.0. Build 2 session persistence, token renewal, permission refresh and race protections are retained.
 
-## Use the package
+## What is included
 
-1. Extract the ZIP. Its `Crossroads-4.0-Alpha2-build2` folder is the complete static application. There is no app compilation or dependency installation step.
-2. For a local preview, open a terminal in that folder and run `python3 -m http.server 8080`, then visit `http://localhost:8080`. Do not double-click index.html; authentication needs an HTTP(S) origin. Service-worker registration in this app is enabled only on HTTPS.
-3. For your GitHub preview branch, copy the contents of that folder into the existing static app root, including `vendor/`. Keep the original Build 1 branch for rollback. No branch, remote, hosting or production changes were made as part of this delivery.
-4. Use an HTTPS preview origin for installed-app and service-worker checks. Email confirmation returns to the directory containing index.html, including a subdirectory if the app is hosted in one.
-5. Your Supabase Auth redirect allowlist must already permit the chosen preview callback URL. This delivery did not change Auth settings. If a new preview URL is not allowed, confirmation may return to the configured Site URL instead; have the project owner configure it before live testing.
-6. Test with authorized test accounts before any production release. Do not run SQL or apply a database migration for this package; none is included or required by these client changes.
+- An assigned-group dashboard with member counts and a roster.
+- General Crossroads account approval for assigned facilitators, without staff-role promotion.
+- Separate group membership requests, approval/decline/removal and member-visible request status.
+- Meeting creation, editing, confirmation, cancellation, completion and deletion, with device-timezone handling and stale-edit checks.
+- In-app announcements with editing/deletion and approved-member visibility.
+- Administrator assignment/removal of eligible facilitators and approval/activity history.
+- Empty states for unassigned facilitators; private screens disappear during permission checks and after access loss. Draft meeting/announcement fields remain in memory, scoped to the current user and group.
+- An atomic, locally tested database setup script and read-only verification queries.
 
-Project: `cwpwvintxemnquiemnqw`. Only the original browser-safe publishable key is included. Never replace it with a service-role or secret key.
+## Current status and use
 
-## Build 2 behavior
+**Build 3 is packaged and tested, but its database setup has not been applied and it has not been deployed. The existing Vercel preview remains Build 2.**
 
-- Supabase JavaScript client **2.120.0** is pinned and bundled locally at `vendor/supabase-2.120.0.js`; the app does not depend on a runtime CDN. The original npm archive was checked against its published SHA-512. `vendor/supabase.lock.json` records its exact origin, version, archive integrity and local bundle SHA-256. Retain the bundled MIT license.
-- The SDK persists sessions in browser local storage, automatically renews tokens and handles email confirmation redirects. Storage uses the project-specific `cf-auth-cwpwvintxemnquiemnqw` key. Build 1 had no persisted session to migrate. Browser storage denial falls back to memory with an explicit warning.
-- Fresh permissions are obtained from Auth `getUser()` and the caller's database profile on startup, every app navigation, foreground/focus, pageshow, reconnect and every **30 seconds while visible**. Private UI is removed at the start of verification and when the app goes into the background or offline. Server rules continue to enforce database access.
-- Private contact details, joins/leaves and administrator controls require a currently verified profile. Approval or role changes remove restricted controls as soon as detected. Delayed results from an older account/access check cannot restore them. Mutations recheck permissions before sending.
-- Public groups are always fetched without the saved user's token. Their directory stays available when the profile check or private contacts/subscriptions fail. Offline groups still need a network connection; the static ministry tools can use the offline app shell after it has been cached.
-- Registration asks for full name, church and ministry role. These descriptive fields are saved with the Auth registration request. The existing database trigger creates only an empty profile. On the first authenticated visit after email confirmation, the app fills only blank descriptive profile fields, verifies the returned row and clears the pending signup metadata. It never writes a profile anonymously, creates a client-side replacement profile, or copies approval/authorization role from user-editable metadata. Existing nonblank profile values win.
-- Profile updates send only full_name, church_name and ministry_role. Missing profiles fail closed with a retry/contact message. No client-side INSERT or UPSERT grants access.
-- Loading/disabled controls, timeouts, current-user checks and request generations protect overlapping actions. Sign-out hides private UI before the network request and removes this app's persisted auth data. Local ministry worksheets are retained.
-- The service-worker cache is now `cf-40-alpha2-build2`. It precaches the complete static app shell, removes older `cf-` caches, updates static assets network-first and never intercepts Supabase requests or URLs containing authentication query data.
+Extract the ZIP. The `Crossroads-4.0-Alpha2-build3` folder is the complete static application. There is no app dependency-install or build step. For a local view, run `python3 -m http.server 8080` in that folder and visit `http://localhost:8080`. Do not double-click index.html. Account services require an HTTP(S) origin; this app registers its service worker only over HTTPS.
 
-## Verification
+For a working dashboard, first review `database/README.md` and authorize/install `database/BUILD3-SETUP.sql` in the intended environment, then use `database/VERIFY-SETUP.sql`. Do not run the files under `tests/` against a real project. No live database writes or account changes were performed to create this package.
 
-See `TEST-REPORT.md`, `tests/behavior-results.json` and `tests/static-results.json` for actual completed checks. The browser suite uses the **real bundled Supabase SDK** with intercepted API responses; it never creates live users, edits live profiles or changes the database.
+When deployment is authorized, copy the entire app folder contents—including `vendor/` and `facilitator.js`—to the existing preview branch. Do not merge into production as part of a preview deployment. Confirm the chosen preview URL remains in the Supabase Auth redirect allowlist before testing email confirmation. Setup and deployment are separate from creating this deliverable.
 
-Run static/syntax checks with Node.js 22 or later:
+An approved facilitator or administrator can then open **My Account → Open facilitator dashboard**. Administrators can select any group; facilitators see only assigned groups. Staff roles are managed through the existing Administrator dashboard in My Account. Group assignments are managed through the new facilitator dashboard. No personal account assignments are guessed or automatically created.
+
+Ordinary members open **Groups** to request membership, cancel a pending request, see approval status, leave a group, and read posted meetings/announcements after approval. General account approval is still required before requesting group membership. General account approval does not automatically approve a group membership.
+
+## Verification and reproducible tests
+
+See `TEST-REPORT.md` and the result files in `tests/` for completed checks and their limits. Account regression tests run the real SDK with simulated API responses. The new dashboard browser tests run the real SDK and the real SQL setup against an isolated PostgreSQL engine; only Auth and HTTP transport are fixtures. No live Supabase writes occur.
+
+Use Node.js 22 or later. Static/syntax checks:
 
 ```
 node tests/static.cjs
 ```
 
-To repeat the browser tests, use Node.js 22+, Playwright 1.62.1 and Chrome. Install test dependencies outside the application folder, or point `PLAYWRIGHT_MODULE` to an existing Playwright installation:
+The database tests require `@electric-sql/pglite@0.6.1`; browser tests also require `playwright@1.62.1` and Chrome. Install those exact versions in a separate test directory, leaving the static app unchanged. Point the environment variables to the installed package paths:
 
 ```
+PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.cjs node tests/database.cjs
 PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright node tests/behavior.cjs
+PGLITE_MODULE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.cjs PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright node tests/facilitator-browser.cjs
 ```
 
-On macOS the default Chrome path is `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. Set `CHROME_PATH` for another installation. These tests start a temporary local HTTP server and intercept every request to this Supabase project. Never remove the route interception when rerunning them against production.
+The default Chrome path is `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. Override it with `CHROME_PATH` elsewhere. The browser suites open temporary local servers and intercept all Supabase calls. Keep that interception enabled. Test fixtures contain invented users and are not live credentials. `tests/test-dependencies.lock.json` records test package versions and the downloaded database test package integrity.
 
-## Limits and preview acceptance
+## Reliability and limitations
 
-No live account signup, email delivery, approval edit, session revocation or deployment was performed. Read-only database inspection confirmed the existing profile columns, descriptive-field-only update grants, signup trigger, approval helpers and admin access procedure. This is not a complete audit of every database table or policy. Real SMTP, redirect allowlisting, project session-expiry settings, actual multi-device behavior and installed-app behavior on iOS/Android still require preview acceptance.
+Sessions remain browser/origin-specific. Permission checks run on app navigation, foreground/focus, reconnect, pageshow and every 30 seconds while visible. Private views are removed during verification, backgrounding, offline transitions and failure. Server-side checks and RLS enforce actual writes and reads. Assignment changes are detected on the next refresh/check; there is no Realtime subscription. Local worksheets are not encrypted or synced. Sign out on shared devices.
 
-Remote permission changes are detected at the next check, normally within 30 seconds while the app is visible, plus network latency. The database applies its own rules per request. If a check fails, private UI stays hidden until a successful verification. This build does not subscribe to database Realtime changes.
+The new static cache is `cf-40-alpha2-build3`. It contains the complete app shell and local SDK and removes older Crossroads caches. Account/API responses are never cached. Public groups need a network connection; cached static ministry tools can remain usable offline.
 
-Persistent login is specific to a browser and origin. Different preview URLs have separate sessions and worksheets. Clearing storage, browser privacy settings or server-side session policies can require sign-in again. Browser tokens are not encrypted against scripts running on the same origin; avoid untrusted scripts and sign out on shared devices.
-
-If email confirmation finishes on a different device, sign in there: signup descriptive fields are recovered from Auth metadata, not from a device-only draft. If the trigger-created profile is missing, contact the project owner instead of granting insert privileges.
-
-Preview checklist: real email signup and confirmation on the allowlisted origin; approved, pending and administrator accounts; reload/reopen and token expiry; promotion/demotion/revocation while the app is open or backgrounded; sign-out and another-tab sign-out; group join/leave; offline/reconnect; existing ministry tools and original asset links. Perform any account writes only when explicitly authorized for preview testing.
-
-Facilitator dashboards, facilitator approvals, messaging, push delivery, password-reset UI and the remaining Build 3 work are outside this build.
+Real SMTP, redirect allowlisting, live account provisioning, multi-device session behavior, installed iOS/Android behavior, and the full project's database deployment environment have not been tested. The database fixture covers the relevant inspected tables/helpers/policies and does not represent every live extension/trigger/integration. Confirmed/cancelled meeting records retain their existing public database visibility. Announcements do not send email or push notifications. See the database README for authorization decisions, query limits and recovery considerations.

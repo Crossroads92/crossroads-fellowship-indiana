@@ -2,49 +2,65 @@ window.cfGroups=(()=>{
 'use strict';
 const api=window.cfAccount,root=()=>document.getElementById('groups');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let mine=false,generation=0,queued=false;
+let mine=false,generation=0,queued=false,working=false;
 async function render(){
  const el=root();if(!el)return;const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved;
  el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone. Find a group for prayer, encouragement and mentoring.</p><p role="status">Loading groups…</p>';
  const current=()=>root()===el&&ticket===generation&&accessEpoch===api.epoch;
  try{
-  // Always use an anonymous request for public groups, including when a saved session is invalid.
   const groups=await api.req('/rest/v1/connect_groups?select=id,name,region,description,facilitator_name,meeting_schedule,meeting_location,status&order=name','GET',undefined,true);
   if(!current())return;
-  let contacts=[],subs=[],warning='',privateLoaded=false;
-  // Render public information before waiting for private requests.
+  let contacts=[],subs=[],meetings=[],announcements=[],warning='',privateLoaded=false,setup=false;
   draw();
   if(approved){
-   try{[contacts,subs]=await Promise.all([
-    api.req('/rest/v1/facilitator_contacts?select=group_id,phone,email'),
-    api.req('/rest/v1/group_subscriptions?select=group_id,notifications_enabled&user_id=eq.'+encodeURIComponent(p.id))
-   ])}catch{contacts=[];subs=[];warning='Private group details could not be loaded. Public groups are still available.'}
+   try{
+    const [contactResult,memberResult]=await Promise.all([
+     api.req('/rest/v1/facilitator_contacts?select=group_id,phone,email'),
+     api.req('/rest/v1/rpc/cf3_member_snapshot').catch(error=>{
+      if(['PGRST202','42883'].includes(error.code)||error.status===404)return null;throw error;
+     })
+    ]);
+    contacts=contactResult;setup=memberResult?.version===3;
+    if(setup){subs=memberResult.memberships;meetings=memberResult.meetings;announcements=memberResult.announcements}
+    else warning='Membership requests will be available after Build 3 setup is completed.';
+   }catch{contacts=[];subs=[];warning='Private group details could not be loaded. Public groups are still available.'}
    if(!current()||api.profile?.id!==p.id||!api.profile?.approved)return;
    privateLoaded=true;draw();
   }
   function draw(){
    if(!current())return;
-   const privateReady=privateLoaded&&approved&&!warning&&api.profile?.id===p.id&&api.profile?.approved;
+   const privateReady=privateLoaded&&approved&&api.profile?.id===p.id&&api.profile?.approved;
    el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone.</p>'+
-    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(warning||(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':'Sign in with an approved account to see contact information and join groups.'))+'</p>')+
-    '<p id="group-status" role="status" aria-live="polite"></p><div id="group-list"></div>';
+    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':'Sign in with an approved account to see contact information and request membership.')+'</p>')+
+    (warning?'<p class="note" role="status">'+safe(warning)+'</p>':'')+'<p id="group-status" role="status" aria-live="polite"></p><div id="group-list"></div>';
+   if(privateReady&&['admin','facilitator'].includes(p.role)){
+    const b=document.createElement('button');b.className='primary';b.dataset.private='';b.textContent='Open facilitator dashboard';b.onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}));el.querySelector('#group-list').before(b);
+   }
    const list=el.querySelector('#group-list');
    for(const g of groups.filter(g=>!mine||!privateReady||subs.some(s=>s.group_id===g.id))){
     const sub=privateReady&&subs.find(s=>s.group_id===g.id),contact=privateReady&&contacts.find(c=>c.group_id===g.id),item=document.createElement('article');
     item.innerHTML=`<h2>${safe(g.name)}</h2><p>${safe(g.region)}</p><p>${safe(g.description)}</p><p><strong>${safe(g.facilitator_name||'Facilitator to be announced')}</strong></p><p>${safe(g.meeting_schedule||'Schedule to be confirmed')}<br>${safe(g.meeting_location||'Location to be confirmed')}</p>${g.status==='coming_soon'?'<p>Coming soon</p>':''}${contact?`<p data-private>${safe(contact.phone)} ${safe(contact.email)}</p>`:''}`;
-    if(privateReady&&(sub||g.status==='active')){
-     const button=document.createElement('button');button.dataset.private='';button.className='primary';button.textContent=sub?'Leave group':'Join group';
+    if(sub)item.insertAdjacentHTML('beforeend','<p class="status-badge" data-private>'+safe({pending:'Membership pending',approved:'Membership approved',declined:'Membership request declined'}[sub.membership_status]||'Membership pending')+'</p>');
+    if(privateReady&&setup&&!working&&(sub||g.status==='active')){
+     const button=document.createElement('button');button.dataset.private='';button.className='primary';
+     const leaving=sub&&sub.membership_status!=='declined';
+     button.textContent=leaving?(sub.membership_status==='pending'?'Cancel request':'Leave group'):(sub?'Request membership again':'Request membership');
      button.onclick=async()=>{
-      if(!current()||api.profile?.id!==p.id)return;
-      button.disabled=true;button.textContent='Working…';
-      try{
-       const filter='?group_id=eq.'+encodeURIComponent(g.id)+'&user_id=eq.'+encodeURIComponent(p.id);
-       if(sub)await api.req('/rest/v1/group_subscriptions'+filter,'DELETE');
-       else await api.req('/rest/v1/group_subscriptions','POST',{group_id:g.id,user_id:p.id});
-       await render();
-      }catch(error){await render();const status=root()?.querySelector('#group-status');if(status)status.textContent=error.message}
+      if(working||!current()||api.profile?.id!==p.id)return;
+      working=true;button.disabled=true;button.textContent='Working…';
+      let status='';
+      try{await api.req('/rest/v1/rpc/cf3_action','POST',{action:leaving?'leave_group':'request_membership',payload:{group_id:g.id}});status=leaving?'You have left the group or cancelled your request.':'Membership requested. A facilitator will review it.'}
+      catch(error){status=error.name==='AbortError'?'Request timed out. Refresh to check its status before retrying.':error.message}
+      finally{working=false;await render();const out=root()?.querySelector('#group-status');if(out)out.textContent=status}
      };item.append(button);
-    }list.append(item);
+    }
+    if(privateReady&&sub?.membership_status==='approved'){
+     const content=document.createElement('section');content.dataset.private='';
+     const groupMeetings=meetings.filter(m=>m.group_id===g.id),groupAnnouncements=announcements.filter(a=>a.group_id===g.id);
+     content.innerHTML='<h3>Group meetings</h3>'+(groupMeetings.length?groupMeetings.map(m=>`<article><h3>${safe(m.title)}</h3><p>${safe(new Date(m.starts_at).toLocaleString())} · ${safe(m.status)}</p><p>${safe(m.location)}</p><p>${safe(m.description)}</p></article>`).join(''):'<p>No confirmed meetings have been posted.</p>')+'<h3>Group announcements</h3>'+(groupAnnouncements.length?groupAnnouncements.map(a=>`<article><h3>${safe(a.title)}</h3><p>${safe(a.body).replace(/\n/g,'<br>')}</p></article>`).join(''):'<p>No announcements have been posted.</p>');
+     item.append(content);
+    }
+    list.append(item);
    }
    if(!list.children.length)list.textContent='No groups to display.';
    if(privateReady){el.querySelector('#all-groups').onclick=()=>{mine=false;draw()};el.querySelector('#my-groups').onclick=()=>{mine=true;draw()}}
@@ -55,10 +71,8 @@ async function render(){
  }}
 }
 window.addEventListener('cf:access',()=>{
- generation++;mine=false;
- // Synchronous removal prevents late responses or a foreground frame from restoring private UI.
- root()?.querySelectorAll('[data-private]').forEach(el=>el.remove());
- if(root()&&!queued){queued=true;queueMicrotask(()=>{queued=false;void render()})}
+ generation++;mine=false;root()?.querySelectorAll('[data-private]').forEach(el=>el.remove());
+ if(root()&&!working&&!queued){queued=true;queueMicrotask(()=>{queued=false;void render()})}
 });
 return {render};
 })();
