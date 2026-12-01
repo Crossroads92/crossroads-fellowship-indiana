@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T14:35:05.043Z",
+  "runAt": "2026-12-01T15:38:50.051Z",
   "results": [
     {
       "name": "All app, vendor and test JavaScript passes syntax checks",
@@ -11,6 +11,10 @@
     },
     {
       "name": "Every HTML asset exists; pinned SDK loads before account code",
+      "status": "PASS"
+    },
+    {
+      "name": "Every script uses the same unique release URL to avoid mixed cached builds",
       "status": "PASS"
     },
     {
