@@ -1,0 +1,54 @@
+{
+  "runAt": "2026-12-01T19:14:42.896Z",
+  "environment": "Isolated PostgreSQL/PGlite 0.6.1; no live writes",
+  "results": [
+    {
+      "name": "Anonymous visitors read only published and cancelled events",
+      "status": "PASS"
+    },
+    {
+      "name": "Members, facilitators and unapproved administrators cannot manage events",
+      "status": "PASS"
+    },
+    {
+      "name": "Only current approved administrators can read draft and archived listings",
+      "status": "PASS"
+    },
+    {
+      "name": "Blank-date drafts use the supplied general Zeffy link without dummy events",
+      "status": "PASS"
+    },
+    {
+      "name": "Publishing requires valid dates and end time cannot precede start",
+      "status": "PASS"
+    },
+    {
+      "name": "Database independently rejects unsafe or non-Zeffy reservation destinations",
+      "status": "PASS"
+    },
+    {
+      "name": "Revision, timestamps and delete privileges cannot be forged by clients",
+      "status": "PASS"
+    },
+    {
+      "name": "Optimistic concurrency detects stale edits and server increments revisions",
+      "status": "PASS"
+    },
+    {
+      "name": "Cancelling preserves public notice; archiving withdraws the event",
+      "status": "PASS"
+    },
+    {
+      "name": "Stable creation IDs prevent duplicate events after uncertain saves",
+      "status": "PASS"
+    },
+    {
+      "name": "Live role revocation immediately blocks subsequent SQL writes",
+      "status": "PASS"
+    },
+    {
+      "name": "Reapplying setup is refused without losing existing event records",
+      "status": "PASS"
+    }
+  ]
+}

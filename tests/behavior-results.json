@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T14:28:45.848Z",
+  "runAt": "2026-12-01T19:15:54.714Z",
   "environment": "Headless Chrome; actual vendored Supabase 2.120.0; all API traffic mocked; no live writes",
   "results": [
     {

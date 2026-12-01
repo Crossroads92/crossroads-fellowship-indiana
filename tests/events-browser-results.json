@@ -1,0 +1,79 @@
+{
+  "runAt": "2026-12-01T19:17:41.968Z",
+  "environment": "Headless Chrome + Supabase 2.120.0 + isolated PostgreSQL/PGlite 0.6.1; fixture Auth and HTTP only",
+  "results": [
+    {
+      "name": "Empty public Events page opens the general Zeffy link without requiring sign-in",
+      "status": "PASS"
+    },
+    {
+      "name": "Public lists hide drafts, show cancellations, separate past events and escape descriptions",
+      "status": "PASS"
+    },
+    {
+      "name": "Approved participants and facilitators cannot open the event editor",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator creates a private draft with general Zeffy fallback and no date",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator edits and publishes event details with device timezone conversion",
+      "status": "PASS"
+    },
+    {
+      "name": "Cancelling retains a public notice and archiving hides the listing",
+      "status": "PASS"
+    },
+    {
+      "name": "Unsafe links, missing publication dates and reversed times are blocked before writing",
+      "status": "PASS"
+    },
+    {
+      "name": "Nonexistent daylight-saving times are rejected instead of silently shifted",
+      "status": "PASS"
+    },
+    {
+      "name": "Draft survives permission refresh; sign-out and another user cannot inherit it",
+      "status": "PASS"
+    },
+    {
+      "name": "Late administrator response cannot restore drafts after role removal",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale event edits preserve draft and cannot overwrite another administrator change",
+      "status": "PASS"
+    },
+    {
+      "name": "Duplicate submits are blocked and retries reuse the same event creation ID",
+      "status": "PASS"
+    },
+    {
+      "name": "Retry after an uncertain creation response reuses its ID instead of duplicating a saved event",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing database setup explains administrator limitation and keeps public Zeffy available",
+      "status": "PASS"
+    },
+    {
+      "name": "Public request failures retain Zeffy fallback and retry recovers listings",
+      "status": "PASS"
+    },
+    {
+      "name": "Public listings finish loading across an account refresh without sending a bearer token",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator editor and public feed fit a phone viewport",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS"
+    }
+  ],
+  "browserErrors": []
+}

@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T15:39:53.970Z",
+  "runAt": "2026-12-01T19:15:19.606Z",
   "environment": "Headless Chrome + real Supabase 2.120.0 + isolated PostgreSQL/PGlite 0.6.1; mocked Auth and HTTP only",
   "results": [
     {
