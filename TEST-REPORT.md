@@ -1,8 +1,10 @@
+**Release update:** Build 4 database installation and public preview verification are complete. See RELEASE-STATUS.md for the live checks and remaining limits.
+
 # Build 4 — Events and Zeffy reservations
 
 **Implemented and verified locally:** public Events page, general Zeffy reservation link, future event listings and administrator create/edit/publish/cancel/archive controls. No real event details or reservation links were invented.
 
-**Live state at packaging:** Build 4 database setup has not been installed. The Supabase connector returned internal errors; the dashboard sign-in then required new OAuth approval. Automatic approval review blocked sharing read-only GitHub email addresses with auth.supabase.io without the user's specific permission. Until database installation, the public Zeffy link works and the editor honestly reports the missing setup. Production remains Build 3 Update 1. Preview deployment is verified separately after upload.
+**Historical state at initial packaging (subsequently resolved; see RELEASE-STATUS.md):** Build 4 database setup has not been installed. The Supabase connector returned internal errors; the dashboard sign-in then required new OAuth approval. Automatic approval review blocked sharing read-only GitHub email addresses with auth.supabase.io without the user's specific permission. Until database installation, the public Zeffy link works and the editor honestly reports the missing setup. Production remains Build 3 Update 1. Preview deployment is verified separately after upload.
 
 91 checks passed against the final source. Database tests use isolated PostgreSQL/PGlite 0.6.1. Browser tests use the real pinned Supabase 2.120.0 client in headless Chrome with every Auth/REST request intercepted; fixture users are invented. No live database records were created or modified.
 

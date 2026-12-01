@@ -28,6 +28,8 @@ A stale save is rejected if another administrator has edited the event. Reload t
 
 Build 3 has already been installed in project cwpwvintxemnquiemnqw. Do not reapply database/BUILD3-SETUP.sql.
 
+**Current project status: Build 4 setup is installed. Do not rerun BUILD4-SETUP.sql on this project.** The following installation instructions apply to a fresh environment.
+
 Build 4 adds a separate cf4_events table and cf4_private trigger schema. It does not change account/group tables, memberships, roles, existing event tables, or live event records. Before installing, inspect the live schema and confirm cf4_events and cf4_private do not already exist and public.is_admin() is the current approved-administrator predicate. Then apply database/BUILD4-SETUP.sql once in a transaction and run database/VERIFY-BUILD4.sql. Reapplying is deliberately refused; do not drop existing objects to force installation. No sample events are seeded.
 
 The public Events page always retains the general Zeffy link. If setup is missing, it reports that event details are unavailable; the administrator editor explains that setup is required. This fallback does not mean installation has succeeded.
