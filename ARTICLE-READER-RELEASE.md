@@ -1,6 +1,6 @@
 # Published article reading — December 2, 2026
 
-Newly published PDF and DOCX cards include Read article and retain their original downloads. The dialog renders PDF pages locally with previous/next controls and an optional page-text view. DOCX reading preserves headings, paragraphs, tables and embedded images; the original layout remains in the download. Converted Word HTML is sanitized and external images are discarded.
+All original library PDFs and newly published PDF and DOCX cards include an in-app reading option and retain their original downloads. The dialog renders PDF pages locally with previous/next controls and an optional page-text view. DOCX reading preserves headings, paragraphs, tables and embedded images; the original layout remains in the download. Converted Word HTML is sanitized and external images are discarded.
 
 The author submission invitation is removed from Home. The Resources invitation and account submission tools remain available. Closing the reader or navigating away releases document resources. Access rules, publication decisions and the 15 original PDFs are unchanged.
 
