@@ -1,3 +1,9 @@
+# Build 6 verification
+
+See BUILD6-TEST-REPORT.md for this release. Earlier reports below are historical.
+
+---
+
 # Build 5 verification
 
 See BUILD5-TEST-REPORT.md and tests/submissions-*-results.json for this release. Older reports below are retained as historical evidence.

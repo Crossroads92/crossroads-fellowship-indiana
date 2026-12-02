@@ -17,10 +17,11 @@ async function createDatabase(){
  await db.exec(fs.readFileSync(path.join(ROOT,'database/BUILD3-SETUP.sql'),'utf8'));
  await db.query('INSERT INTO public.group_facilitators(group_id,user_id) VALUES($1,$2),($3,$4)',[IDS.group,IDS.fac,IDS.otherGroup,IDS.otherFac]);
  let queue=Promise.resolve();
- const as=(user,sql,params=[],role=user?'authenticated':'anon')=>{
+ const as=(user,sql,params=[],role=user?'authenticated':'anon',storageOperation=null)=>{
   const operation=queue.then(()=>db.transaction(async tx=>{
    await tx.exec('SET LOCAL ROLE '+role);
    await tx.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[user||'']);
+   if(storageOperation)await tx.query("SELECT set_config('storage.operation',$1,true)",[storageOperation]);
    return tx.query(sql,params);
   }));queue=operation.catch(()=>{});return operation;
  };

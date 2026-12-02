@@ -1,3 +1,9 @@
+# Build 6 — Publish approved articles in the resource library
+
+Read BUILD6-README.md for author permission, publishing, unpublishing, installed database status and limits. Build 6 preserves article uploads, all 15 original publications, account/group features and Events.
+
+---
+
 # Build 5 — Private article uploads and editorial review
 
 Read BUILD5-README.md for pastor/admin instructions, installed database status, retry behavior and limits. This release preserves Build 4 Events, Zeffy reservations and all 15 published ministry articles.
