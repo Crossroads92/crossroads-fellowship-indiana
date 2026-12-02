@@ -1,0 +1,66 @@
+{
+  "environment": "Real pinned SDK; isolated PostgreSQL policies; intercepted Auth/Storage transport; no live writes",
+  "results": [
+    {
+      "name": "Signed-out and pending accounts cannot open upload or review controls",
+      "status": "PASS"
+    },
+    {
+      "name": "Approved pastor uploads a PDF, completes metadata and downloads the original private file",
+      "status": "PASS"
+    },
+    {
+      "name": "DOCX uploads work even when the browser reports an empty MIME type",
+      "status": "PASS"
+    },
+    {
+      "name": "Invalid extension, wrong signature and oversized files are blocked before reserving a record",
+      "status": "PASS"
+    },
+    {
+      "name": "Typed drafts, focus and file selection survive permission refresh; duplicate submit is blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "Uncertain reservation response retries with the same id instead of creating duplicates",
+      "status": "PASS"
+    },
+    {
+      "name": "Uncertain upload response can finalize a complete file without an overwrite",
+      "status": "PASS"
+    },
+    {
+      "name": "An interrupted upload stays out of the review queue and can resume after reload",
+      "status": "PASS"
+    },
+    {
+      "name": "Private review saves feedback for the pastor and keeps approval separate from publication",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale reviewer feedback cannot overwrite a newer saved review",
+      "status": "PASS"
+    },
+    {
+      "name": "Another pastor cannot see submitted records or download the manuscript",
+      "status": "PASS"
+    },
+    {
+      "name": "Sign-out during an upload prevents stale completion or private UI restoration",
+      "status": "PASS"
+    },
+    {
+      "name": "Admin demotion hides review controls synchronously and a late list cannot restore them",
+      "status": "PASS"
+    },
+    {
+      "name": "Background and failed account checks keep manuscript UI hidden while preserving the author draft",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS"
+    }
+  ],
+  "browserErrors": []
+}
