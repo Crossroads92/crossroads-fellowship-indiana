@@ -56,7 +56,7 @@ async function requireAccess(level='approved'){
  const p=await refresh();if(!p||(level!=='signedIn'&&!p.approved)||(level==='admin'&&p.role!=='admin'))throw Error('Your account does not currently have access.');return p;
 }
 async function req(path,method='GET',body,publicRequest=false){
- const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
+ const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?')||path.startsWith('/rest/v1/resources?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
  if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.startsWith('/rest/v1/cf4_events'))?'admin':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||!profile.approved))throw Error('Access must be verified before continuing.');
  const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
@@ -75,6 +75,11 @@ async function manuscript(action,path,file,expectedUser,mime){
  const result=action==='download'?await storageClient.download(path):await storageClient.upload(path,new File([file],file.name,{type:mime,lastModified:file.lastModified}),{upsert:false,cacheControl:'0',contentType:mime});
  const checked=await requireAccess('approved');if(checked.id!==expectedUser)throw Error('Your account changed. Please retry.');
  if(result.error)throw result.error;return result.data;
+}
+async function publicDocument(path){
+ if(!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/manuscript\.(pdf|docx)$/.test(path))throw Error('Invalid publication path.');
+ const response=await timedFetch(base+'/storage/v1/object/authenticated/submitted-manuscripts/'+path,{headers:{apikey:key}});
+ if(!response.ok)throw Error('This article is no longer publicly available. Refresh the library.');return response.blob();
 }
 function status(text){message=text;const el=document.getElementById('account-status');if(el)el.textContent=[message,accessError].filter(Boolean).join(' ')}
 async function run(action){if(busy)return;busy=true;setButtons();status('Working…');try{await action();if(message==='Working…')status('')}catch(error){status(error.name==='AbortError'?'Request timed out. Please retry.':error.message)}finally{busy=false;render()}}
@@ -162,5 +167,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,manuscript,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();
