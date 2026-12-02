@@ -31,10 +31,13 @@ async function readArticle(row){
   const mime=row.document_mime;readerURL=URL.createObjectURL(new Blob([bytes],{type:mime}));
   const actions=dialog.querySelector('[data-reader-actions]'),download=document.createElement('a');download.className='back';download.href=readerURL;download.download=row.document_name;download.textContent=mime==='application/pdf'?'Download PDF':'Download Word';actions.append(download);
   const content=dialog.querySelector('[data-reader-content]');
+  const sizeLabel=document.createElement('label');sizeLabel.className='reader-size';sizeLabel.textContent='Text size ';const size=document.createElement('select');size.setAttribute('aria-label','Reading text size');
+  for(const [value,label] of [['18','Standard'],['20','Large'],['22','Extra large']]){const option=document.createElement('option');option.value=value;option.textContent=label;size.append(option)}
+  size.onchange=()=>{content.style.setProperty('--reader-font-size',size.value+'px')};sizeLabel.append(size);actions.append(sizeLabel);
+
   if(mime==='application/pdf'){
-   const open=document.createElement('a');open.className='back';open.href=readerURL;open.target='_blank';open.rel='noopener';open.textContent='Open PDF in a new tab';actions.append(open);
-   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b6-reader2');if(token!==readerTicket||!dialog.isConnected)return;
-   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b6-reader2',document.baseURI).href;
+   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b6-reader3');if(token!==readerTicket||!dialog.isConnected)return;
+   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b6-reader3',document.baseURI).href;
    const loadingTask=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true});let renderTask=null,documentPDF=null;
    readerCleanup=()=>{renderTask?.cancel();void loadingTask.destroy()};
    documentPDF=await loadingTask.promise;if(token!==readerTicket||!dialog.isConnected)return;
@@ -42,8 +45,12 @@ async function readArticle(row){
    const previous=document.createElement('button'),next=document.createElement('button'),status=document.createElement('span');
    previous.className=next.className='back';previous.textContent='Previous page';next.textContent='Next page';status.setAttribute('role','status');controls.append(previous,status,next);
    const canvas=document.createElement('canvas');canvas.className='reader-pdf';canvas.setAttribute('role','img');
-   const textDetails=document.createElement('details'),summary=document.createElement('summary'),pageText=document.createElement('p');summary.textContent='Read page text';pageText.className='reader-page-text';textDetails.append(summary,pageText);
-   content.replaceChildren(controls,canvas,textDetails);let pageNumber=1;
+   const pageText=document.createElement('article');pageText.className='reader-page-text reader-word';
+   const modes=document.createElement('div');modes.className='reader-modes';const reading=document.createElement('button'),original=document.createElement('button');reading.className=original.className='back';reading.textContent='Reading view';original.textContent='Original page';
+   let textMode=window.matchMedia('(max-width:600px)').matches;
+   function applyMode(){canvas.hidden=textMode;pageText.hidden=!textMode;reading.setAttribute('aria-pressed',String(textMode));original.setAttribute('aria-pressed',String(!textMode))}
+   reading.onclick=()=>{textMode=true;applyMode()};original.onclick=()=>{textMode=false;applyMode()};modes.append(reading,original);actions.append(modes);
+   content.replaceChildren(controls,canvas,pageText);applyMode();let pageNumber=1;
    async function showPage(number){
     previous.disabled=next.disabled=true;status.textContent='Opening page '+number+'…';
     try{
@@ -53,7 +60,19 @@ async function readArticle(row){
      renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport});await renderTask.promise;
      if(token!==readerTicket||!dialog.isConnected)return;
      const text=await page.getTextContent();if(token!==readerTicket||!dialog.isConnected)return;
-     pageText.textContent=text.items.map(item=>item.str+(item.hasEOL?'\n':' ')).join('');pageNumber=number;status.textContent='Page '+number+' of '+documentPDF.numPages;
+     const lines=[];let line=null;
+     for(const item of text.items){if(typeof item.str!=='string')continue;const y=item.transform[5],height=Math.abs(item.height)||12;
+      if(line&&Math.abs(y-line.y)>Math.max(height,line.height)*.35){lines.push(line);line=null}
+      if(!line)line={text:'',y,height};line.text+=(line.text&&!line.text.endsWith(' ')?' ':'')+item.str;
+      if(item.hasEOL){lines.push(line);line=null}
+     }if(line)lines.push(line);
+     pageText.replaceChildren();let paragraph=null,last=null;
+     for(const current of lines){const value=current.text.trim();if(!value)continue;
+      if(!paragraph||!last||Math.abs(last.y-current.y)>Math.max(last.height,current.height)*1.55||Math.abs(last.height-current.height)>1.5){paragraph=document.createElement('p');pageText.append(paragraph)}
+      paragraph.append(document.createTextNode((paragraph.textContent?' ':'')+value));last=current;
+     }
+     reading.disabled=!pageText.textContent.trim();if(reading.disabled){const note=document.createElement('p');note.textContent='This page contains images without readable text. View the original page or download the PDF.';pageText.append(note);textMode=false;applyMode()}
+     pageNumber=number;status.textContent='Page '+number+' of '+documentPDF.numPages;
      previous.disabled=number<=1;next.disabled=number>=documentPDF.numPages;content.scrollTop=0;
     }catch(error){if(token!==readerTicket||!dialog.isConnected)return;status.textContent='This page could not be displayed. Use Download PDF to read the original.';previous.disabled=pageNumber<=1;next.disabled=pageNumber>=documentPDF.numPages}
    }

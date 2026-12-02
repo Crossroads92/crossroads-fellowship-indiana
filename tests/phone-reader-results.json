@@ -1,0 +1,44 @@
+{
+  "viewports": [
+    "390x844",
+    "320x568",
+    "844x390"
+  ],
+  "pdf_reading_default_on_phone": true,
+  "pdf_page_navigation": true,
+  "pdf_original_page": true,
+  "pdf_and_word_text_sizes": [
+    18,
+    20,
+    22
+  ],
+  "word_images_fit": true,
+  "reading_horizontal_overflow": false,
+  "download_checks": [
+    {
+      "download": "article.pdf",
+      "matches_source": true,
+      "bytes": 358564,
+      "sha256": "6839c6a0e2e040c880fb0ae63c31d227d88cc847f88a21bfd70144e6f11c798a"
+    },
+    {
+      "download": "article (1).pdf",
+      "matches_source": true,
+      "bytes": 358564,
+      "sha256": "6839c6a0e2e040c880fb0ae63c31d227d88cc847f88a21bfd70144e6f11c798a"
+    },
+    {
+      "download": "article (1).docx",
+      "matches_source": true,
+      "bytes": 302676,
+      "sha256": "87689bd0d0b0ccd9c6997b58265fd93108945ee5e43f42d59a743b5d28dd5231"
+    },
+    {
+      "download": "article (2).docx",
+      "matches_source": true,
+      "bytes": 302676,
+      "sha256": "87689bd0d0b0ccd9c6997b58265fd93108945ee5e43f42d59a743b5d28dd5231"
+    }
+  ],
+  "scope": "Local published-record fixtures using production library code and real PDF/DOCX bytes."
+}

@@ -11,3 +11,9 @@ Local browser checks used real CF-015 PDF and Word bytes with local published-re
 ## Home page check
 
 Removed the publication invitation from Home while retaining it in Resources. Static checks cover original publication hashes, release assets and application syntax. Reader dependencies are locally bundled from official npm packages, with tarball integrity and individual bundle hashes recorded in vendor/reader-libraries.lock.json.
+
+## Phone readability and new-publication checks
+
+The phone reader defaults to reflowed PDF text at 18 px, with Standard/Large/Extra large text settings (18/20/22 px). Original page preserves charts and images. Word reading uses the same text sizes and responsive images. The dialog keeps the reading pane scrollable in portrait and landscape, with touch-sized controls and a bounded header. Scanned image-only PDF pages use the original page and show an explanation.
+
+Verified at 390×844 and 320×568, plus 844×390 rotation: no horizontal reading-pane overflow; PDF Reading view defaults correctly; text changes to 22 px; original-page mode and page navigation work; Word images load and fit. Local published-record fixtures use the production library code and real CF-015 files. Both PDF and DOCX downloads were exercised from the publication card and from the reading dialog. All four saved files matched the source bytes and SHA-256 hashes exactly. No test article was published to the live database.
