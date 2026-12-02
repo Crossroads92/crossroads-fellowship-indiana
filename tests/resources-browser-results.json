@@ -1,0 +1,15 @@
+{
+  "runAt": "2026-12-02T04:57:12.522Z",
+  "environment": "Headless Chrome; actual vendored Supabase 2.120.0; all API traffic mocked; no live writes",
+  "results": [
+    {
+      "name": "Public library serves all fifteen recovered PDFs and searchable categories",
+      "status": "PASS"
+    },
+    {
+      "name": "No uncaught browser errors",
+      "status": "PASS"
+    }
+  ],
+  "browserErrors": []
+}
