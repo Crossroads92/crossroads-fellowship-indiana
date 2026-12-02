@@ -1,0 +1,45 @@
+{
+  "environment": "Isolated PostgreSQL; no live publications",
+  "results": [
+    {
+      "name": "Approval alone does not expose a manuscript or library record",
+      "status": "PASS"
+    },
+    {
+      "name": "Only the author grants publication permission; permission records a timestamp and revision",
+      "status": "PASS"
+    },
+    {
+      "name": "Only an approved administrator publishes; forged direct library insertion is refused",
+      "status": "PASS"
+    },
+    {
+      "name": "Publication atomically creates a public record and unlocks only that document GET",
+      "status": "PASS"
+    },
+    {
+      "name": "Publication retries reuse the same record; authors cannot revoke rights while published",
+      "status": "PASS"
+    },
+    {
+      "name": "Unpublishing atomically hides the library record and blocks new public downloads",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoked permission blocks republication; regrant and republish reuse the original library id",
+      "status": "PASS"
+    },
+    {
+      "name": "Other unapproved or unpermissioned files stay private, even with an approved publication present",
+      "status": "PASS"
+    },
+    {
+      "name": "A publication failure rolls back both visibility and the linked library record",
+      "status": "PASS"
+    },
+    {
+      "name": "Current administrator revocation blocks publishing and public direct resource edits",
+      "status": "PASS"
+    }
+  ]
+}

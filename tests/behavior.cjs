@@ -39,6 +39,7 @@ async function setup(s,{saved=true,sessionSeconds=3600,blockedStorage=false,quot
    if(!url.searchParams.has('id'))return send([s.profile,{...s.profile,id:other,full_name:'Another Pastor',role:'member',approved:false}]);
    return send(req.headers().accept?.includes('vnd.pgrst.object')?s.profile:[s.profile]);
   }
+  if(url.pathname==='/rest/v1/resources')return send([]);
   if(url.pathname==='/rest/v1/connect_groups')return send([{id:'group-one',name:'Public Connect Group',region:'Indiana',description:'Prayer and encouragement',facilitator_name:'Group Leader',meeting_schedule:'Monthly',meeting_location:'Church',status:'active'}]);
   if(url.pathname==='/rest/v1/facilitator_contacts'){
    if(s.holdContacts)await s.holdContacts;

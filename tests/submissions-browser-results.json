@@ -58,6 +58,30 @@
       "status": "PASS"
     },
     {
+      "name": "Publication requires the author permission; an approved article can then be published directly",
+      "status": "PASS"
+    },
+    {
+      "name": "Optional permission at submission supports publishing the original Word document",
+      "status": "PASS"
+    },
+    {
+      "name": "Unpublishing hides the library record and blocks another download from a stale library page",
+      "status": "PASS"
+    },
+    {
+      "name": "Author withdrawing permission wins a stale publication attempt",
+      "status": "PASS"
+    },
+    {
+      "name": "Lost publication response does not duplicate the public record",
+      "status": "PASS"
+    },
+    {
+      "name": "Unsaved review edits cannot be bypassed by the Publish button",
+      "status": "PASS"
+    },
+    {
       "name": "No uncaught browser errors",
       "status": "PASS"
     }
