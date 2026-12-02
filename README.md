@@ -1,3 +1,11 @@
+# Build 4 Update 2 — Ministry Resource Library
+
+The Resources tab includes 15 recovered ministry publications with working PDF links, search, categories and bookmarks. A featured invitation to contribute appears on Home and Resources. Read RESOURCE-RELEASE.md for sources, editorial handling and submission limits. Direct links: /#resources and /#contribute.
+
+This release uses cache cf-40-alpha2-build4-update2 and script version 4.0-a2-b4-u2. No database setup is required.
+
+---
+
 # Build 4 Update 1 — Safari date entry
 
 The event editor uses separate text boxes for Start date, Start time, End date and End time. Enter a date as MM/DD/YYYY (for example 01/20/2027) or eight digits (01202027). ISO YYYY-MM-DD also works. Enter times such as 10:00 AM, 12:00 PM or 14:30. End date and time are optional together. Dates and times still use the timezone named above the fields.

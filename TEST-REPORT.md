@@ -1,3 +1,9 @@
+# Resource release checks
+
+See RESOURCE-TEST-REPORT.md and tests/resources-full-browser-results.json for this release. Earlier reports below describe the previous releases.
+
+---
+
 # Build 4 Update 1 — Safari date entry
 
 Replaces the combined native datetime-local event editor with separate date and time text inputs. Accepts MM/DD/YYYY, eight-digit dates and ISO dates, plus 12-hour or 24-hour times. Calendar dates and clocks are validated before conversion into the same stored UTC timestamps. Existing date values are restored into readable text fields when editing.
