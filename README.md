@@ -1,3 +1,9 @@
+# Build 5 — Private article uploads and editorial review
+
+Read BUILD5-README.md for pastor/admin instructions, installed database status, retry behavior and limits. This release preserves Build 4 Events, Zeffy reservations and all 15 published ministry articles.
+
+---
+
 # Build 4 Update 2 — Ministry Resource Library
 
 The Resources tab includes 15 recovered ministry publications with working PDF links, search, categories and bookmarks. A featured invitation to contribute appears on Home and Resources. Read RESOURCE-RELEASE.md for sources, editorial handling and submission limits. Direct links: /#resources and /#contribute.

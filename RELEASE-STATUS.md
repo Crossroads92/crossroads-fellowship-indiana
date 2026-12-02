@@ -1,3 +1,3 @@
-# Build 4 Update 2
+# Build 5 — Article Submissions and Review
 
-Prepared for authorized preview and main-site publication. Includes 15 public PDFs and the featured invitation. No database changes. Final publication and verification status is recorded in the delivered release report.
+Database setup is installed and verified in the connected project. All 73 behavioral/database checks and static checks passed. The complete verified package is prepared for authorized preview and main-site deployment. No live manuscripts or sample submissions were created. See BUILD5-README.md and BUILD5-TEST-REPORT.md.

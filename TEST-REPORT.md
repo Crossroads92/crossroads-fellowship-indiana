@@ -1,3 +1,9 @@
+# Build 5 verification
+
+See BUILD5-TEST-REPORT.md and tests/submissions-*-results.json for this release. Older reports below are retained as historical evidence.
+
+---
+
 # Resource release checks
 
 See RESOURCE-TEST-REPORT.md and tests/resources-full-browser-results.json for this release. Earlier reports below describe the previous releases.
