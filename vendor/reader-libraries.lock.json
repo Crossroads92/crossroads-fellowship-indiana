@@ -1,0 +1,26 @@
+{
+  "mammoth": {
+    "version": "1.13.0",
+    "source": "https://registry.npmjs.org/mammoth/-/mammoth-1.13.0.tgz",
+    "integrity": "sha512-2cawcYFcP7ISfXbBcL9lmVgTNWo88v/52ND1gnywHtVT/pX0//puPnf0iMPV9ZgmuvNOE+zkIhDgZ9M2c2dDDg==",
+    "bundle": "mammoth-1.13.0.min.js",
+    "sha256": "92914a3708cfdf1e62cb553d1856a7fedab21da83d8ee82845de2f897b368cab"
+  },
+  "dompurify": {
+    "version": "3.5.1",
+    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
+    "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
+    "bundle": "dompurify-3.5.1.min.js",
+    "sha256": "a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64"
+  },
+  "pdfjs-dist": {
+    "version": "6.5.438",
+    "source": "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz",
+    "integrity": "sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==",
+    "files": {
+      "pdf.min.mjs": "3a88402882cfa3e7e72c2c9b5149f52f0f88baf1c5b62aa11a41abdbc2072440",
+      "pdf.worker.min.mjs": "1e64c8240e54735ec5913b37acd5134747799cb8c6bb3777c70adbc01232d2aa",
+      "pdfjs-LICENSE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    }
+  }
+}
