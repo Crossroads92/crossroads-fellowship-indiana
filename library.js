@@ -36,8 +36,8 @@ async function readArticle(row){
   size.onchange=()=>{content.style.setProperty('--reader-font-size',size.value+'px')};sizeLabel.append(size);actions.append(sizeLabel);
 
   if(mime==='application/pdf'){
-   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b6-reader3');if(token!==readerTicket||!dialog.isConnected)return;
-   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b6-reader3',document.baseURI).href;
+   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b6-reader4');if(token!==readerTicket||!dialog.isConnected)return;
+   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b6-reader4',document.baseURI).href;
    const loadingTask=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true});let renderTask=null,documentPDF=null;
    readerCleanup=()=>{renderTask?.cancel();void loadingTask.destroy()};
    documentPDF=await loadingTask.promise;if(token!==readerTicket||!dialog.isConnected)return;
@@ -94,5 +94,6 @@ async function readArticle(row){
 
 async function load(){const id=++ticket;loading=true;message='';draw();try{const rows=await api.req('/rest/v1/resources?select=id,title,author_name,author_church,summary,document_path,document_mime,document_name,published_at,resource_categories(name)&status=eq.published&source_submission_id=not.is.null&order=published_at.desc,id&limit=200','GET',undefined,true);if(id!==ticket)return;remote=rows.filter(r=>r.document_path&&['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(r.document_mime)).map(r=>({...r,category:r.resource_categories?.name||'Ministry Articles'}))}catch{if(id!==ticket)return;remote=[];message='Newly published articles could not load. The original library remains available; refresh to retry.'}finally{if(id===ticket){loading=false;draw()}}}
 function render(getSaved,toggleSaved){saved=getSaved;toggle=toggleSaved;draw();void load()}
+window.addEventListener('cf:access',()=>{if(!window.cfPublications.canContribute)root()?.querySelector('.publication-highlight')?.remove();draw()});
 return {render,closeReader};
 })();

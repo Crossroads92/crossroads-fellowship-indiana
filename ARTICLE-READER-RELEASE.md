@@ -17,3 +17,9 @@ Removed the publication invitation from Home while retaining it in Resources. St
 The phone reader defaults to reflowed PDF text at 18 px, with Standard/Large/Extra large text settings (18/20/22 px). Original page preserves charts and images. Word reading uses the same text sizes and responsive images. The dialog keeps the reading pane scrollable in portrait and landscape, with touch-sized controls and a bounded header. Scanned image-only PDF pages use the original page and show an explanation.
 
 Verified at 390×844 and 320×568, plus 844×390 rotation: no horizontal reading-pane overflow; PDF Reading view defaults correctly; text changes to 22 px; original-page mode and page navigation work; Word images load and fit. Local published-record fixtures use the production library code and real CF-015 files. Both PDF and DOCX downloads were exercised from the publication card and from the reading dialog. All four saved files matched the source bytes and SHA-256 hashes exactly. No test article was published to the live database.
+
+## Registered contribution invitation
+
+The Resources invitation and direct contribution page now require a signed-in account with a current verified profile. The invitation is hidden while access is unknown and for guests. Sign-in and sign-out events update the card and direct route immediately. Existing Crossroads approval requirements for manuscript uploads remain in place. Published article reading and downloads remain public.
+
+Checked anonymous, unverified session, stale profile, registered pending approval, approved account, and sign-out states. Browser checks with local account fixtures confirmed card visibility, direct-link protection, immediate removal on sign-out, and continued guest PDF reading/download availability. No published article or category was modified.
