@@ -2,106 +2,181 @@
   {
     "code": "CF-001",
     "title": "It Just Needs a Spark",
-    "source": "Crossroads Core Values.pdf",
+    "category": "Church Multiplication & Cooperation",
+    "description": "The core values that help Crossroads connect pastors, strengthen churches, and multiply gospel impact.",
     "file": "cf-001.pdf",
-    "sha256": "ae12b084e197d87ec480ed0aa21c6e5b65eab14822b8de4a1ad16cc96a2741f1"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 238383,
+    "sha256": "1a209c2bd90910e10353fa754ca65399f8f4be987dcada8db234fbccec758004"
   },
   {
     "code": "CF-002",
     "title": "Why a Fellowship?",
-    "source": "Why a fellowship.pdf",
+    "category": "Church Multiplication & Cooperation",
+    "description": "Why pastors and local churches benefit from shared encouragement, cooperation, and gospel mission.",
     "file": "cf-002.pdf",
-    "sha256": "947837dad549923c9979bf01ff242ebeaeafc390aab3c3c8167b27b1ba7fe5bc"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 213878,
+    "sha256": "595d28b57959498e31398dab0c73ef0c2bd02caa5b587990f6921718eb8e4122"
   },
   {
     "code": "CF-003",
     "title": "Six Marks of a Healthy Church",
-    "source": "Marks of a Healthy Church, six questions.pdf",
+    "category": "Church Growth & Health",
+    "description": "An expanded guide with biblical explanations, ministry examples, follow-up questions, and a church-health worksheet.",
     "file": "cf-003.pdf",
-    "sha256": "2f2de80102a678c490cdb9f21ff4fdd3d727864ebbbd3e933077fca861607975"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 4,
+    "bytes": 253708,
+    "sha256": "dea5d1adf5deabc794535ba18d14832a602b0f43977e305b9be5796ca0f4aab1"
   },
   {
     "code": "CF-004",
     "title": "The Precious Gift of Unity",
-    "source": "The_Precious_Gift_of_Unity_Psalm_133(1).docx",
+    "category": "Theological Issues",
+    "description": "A pastoral reflection on Psalm 133, the remarkable gift of unity, and the blessing it brings to church life.",
     "file": "cf-004.pdf",
-    "sha256": "81b3de5f9677049460b48526ee27db506f3edabaa0152fef0bc69e2bdb1cf04a"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 244007,
+    "sha256": "dd83fb1b6134a7b5d12b480aa1baf04f20565f3574e901681960e2496c3ff1ea"
   },
   {
     "code": "CF-005",
     "title": "Strong Marriages, Strong Ministries",
-    "source": "Strong Marriages, Strong Ministries.pdf",
+    "category": "Leadership",
+    "description": "A pastoral call to nurture marriage and family while serving the local church faithfully.",
     "file": "cf-005.pdf",
-    "sha256": "f1fef9bdfe27757a68ba8682daa294fc67b21dd720cf530f2c93c549b8c67d07"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 227079,
+    "sha256": "73a5eb68cba1ecadd214d9cd529a8be652cb502436545b05902e1c586b0d2ede"
   },
   {
     "code": "CF-006",
     "title": "When Planning Becomes Worship",
-    "source": "When Planning Becomes Worship .pdf",
+    "category": "Leadership",
+    "description": "How prayerful planning, clear responsibilities, and thoughtful stewardship can serve the church’s mission.",
     "file": "cf-006.pdf",
-    "sha256": "c56d7ea2dc82d300e86ae3cae51907515a8b3511b46247a94ad64b20c7629c2d"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 4,
+    "bytes": 228820,
+    "sha256": "1eb1447867f06414f57fdb9d3c2241731a251de9ce3ffddd54e8fe94ee497f34"
   },
   {
     "code": "CF-007",
     "title": "Why Bother With a Conference?",
-    "source": "Why attend conferences.pdf",
+    "category": "Leadership",
+    "description": "The value of gathering with fellow pastors for encouragement, learning, fellowship, and shared ministry.",
     "file": "cf-007.pdf",
-    "sha256": "c2444de89fcb682948dfb9f0d022d9c1537d39ba7261926b1b73b708f7c9ed8c"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 246853,
+    "sha256": "0ef78cef6d69a86a08b8f9a070f2ffd972f32a3bf8cb5f70bd12f50ff4c73844"
   },
   {
     "code": "CF-008",
     "title": "When You Don’t Have a Worship Team",
-    "source": "When You Don’t Have a Worship Team_.pdf.pdf",
+    "category": "Leadership",
+    "description": "Practical encouragement for smaller churches seeking to lead faithful congregational worship with available people and resources.",
     "file": "cf-008.pdf",
-    "sha256": "1a994c1b89f10f068efe1ae0f1f9b003c4f448dc5cc99c7d2ae3f3aca8774df9"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 231141,
+    "sha256": "af1ba0dcba0521930d903082c0613d81620b37dc8714055a33131632f54cb863"
   },
   {
     "code": "CF-009",
     "title": "Rediscovering Sunday School",
-    "source": "Rediscovering Sunday School.pdf",
+    "category": "Discipleship",
+    "description": "How Sunday School and small groups can complement one another in Bible learning, prayer, and fellowship.",
     "file": "cf-009.pdf",
-    "sha256": "995fc459e2a6f3cc4ac8d58a8b0dbd37fe66b4d82eba52170350c73942ed94fc"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 4,
+    "bytes": 235024,
+    "sha256": "50c96c37488186958c0f87aea2bb8bc842f584a970f6562a55efb62f620a8d67"
   },
   {
     "code": "CF-010",
     "title": "Preaching to Younger Generations",
-    "source": "Preaching to Younger Generations.pdf",
+    "category": "Discipleship",
+    "description": "Faithful preaching that stays true to the text, regularly teaches Jesus’ words, and grows through practical training.",
     "file": "cf-010.pdf",
-    "sha256": "400d7a4941bb5885207f5b0ad27985e5dd3b41c8399ae9c284a61d4fcc5d33e3"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 4,
+    "bytes": 254663,
+    "sha256": "c55b9858c6e5e289de4c650f9558b2673a1a5a97eb225624927e7fb4748f212e"
   },
   {
     "code": "CF-011",
     "title": "Rooted and Reaching",
-    "source": "How Small Churches Can Faithfully Engage Young Families.pdf",
+    "category": "Church Growth & Health",
+    "description": "Practical ways small churches can engage young families and neighbors while remaining rooted in Christ.",
     "file": "cf-011.pdf",
-    "sha256": "17cfb3089803edf30c3b2071c53c99aadc1a64312ee39d9ce2586c045f6574a8"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 240202,
+    "sha256": "7d58e82a8a3a97524760c429a9410a8b56ff1938b29fb929fa3b46ab6ad0232d"
   },
   {
     "code": "CF-012",
     "title": "The New Hoosiers",
-    "source": "New Hoosiers.pdf",
+    "category": "Church Multiplication & Cooperation",
+    "description": "A white paper on starting language congregations within existing churches, applying the Reach92 pathway and FEB Central’s credited principles.",
     "file": "cf-012.pdf",
-    "sha256": "e6a075f592e5379dd7cd3a9947a6adf53e5196466fa85c9a7982852dfb2e1b3d"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 7,
+    "bytes": 376252,
+    "sha256": "571cf4e2cf7abeb4e28a94039b299ca75818fb1fef9d29d4a1a59f18bb79987d"
   },
   {
     "code": "CF-013",
     "title": "The Service Starts in the Parking Lot",
-    "source": "The power of first impressions.pdf",
+    "category": "Church Growth & Health",
+    "description": "How thoughtful Sunday hospitality removes unnecessary barriers and helps a church put Christian love into practice.",
     "file": "cf-013.pdf",
-    "sha256": "a96c27ca7e49e66054f928753f62f746b5c7f5013c3e384460e4ae515d4301e6"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 3,
+    "bytes": 239908,
+    "sha256": "bf98c4ce7219978b37741724133fc05e246f931c05b979f68d81bd3d498fd55c"
   },
   {
     "code": "CF-014",
     "title": "Transitioning from One Pastoral Ministry to Another",
-    "source": "Pastoral Transition Guide.pdf",
+    "category": "Church Administration",
+    "description": "A practical pastoral guide to discernment, family care, communication, handover, and leaving faithfully.",
     "file": "cf-014.pdf",
-    "sha256": "5676d7d1593dae87350e9f160843a24484c40d9131994e9449087ba4c278c1dd"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 4,
+    "bytes": 237977,
+    "sha256": "d2c816eea8172935495a68a305b83a9f4f3955f310558a8000905f942278eb45"
   },
   {
     "code": "CF-015",
     "title": "Getting Your Associate Pastor Off to a Great Start",
-    "source": "Getting Your Associate Pastor Off to a Great Start.pdf",
+    "category": "Church Administration",
+    "description": "Practical onboarding and a 90-day development plan, including the chart explaining the lead pastor’s coworker, supervisor, and mentor roles.",
     "file": "cf-015.pdf",
-    "sha256": "6af8f3e3e79cc10065e8bc74e28215ed42d9e5178d843d6dd50dd1bf9b416a2c"
+    "author": "Jon Beight",
+    "format": "PDF",
+    "pages": 5,
+    "bytes": 358564,
+    "sha256": "6839c6a0e2e040c880fb0ae63c31d227d88cc847f88a21bfd70144e6f11c798a"
   }
 ]
