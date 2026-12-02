@@ -1,8 +1,8 @@
 /* Cache only the static app shell. Auth and REST responses are never intercepted. */
-const CACHE='cf-40-alpha2-build4-update2';
-const assets=['./','index.html','app.js','account.js','groups.js','facilitator.js','events.js','publications.js','directory.js','vendor/supabase-2.120.0.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
+const CACHE='cf-40-alpha2-build5';
+const assets=['./','index.html','app.js','account.js','groups.js','facilitator.js','events.js','publications.js','submissions.js','directory.js','vendor/supabase-2.120.0.js','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
 assets.push(...Array.from({length:15},(_,i)=>'cf-'+String(i+1).padStart(3,'0')+'.pdf'));
-assets.push(...assets.filter(asset=>asset.endsWith('.js')).map(asset=>asset+'?v=4.0-a2-b4-u2'));
+assets.push(...assets.filter(asset=>asset.endsWith('.js')).map(asset=>asset+'?v=4.0-a2-b5'));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('cf-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{

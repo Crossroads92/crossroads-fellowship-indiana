@@ -1,0 +1,53 @@
+{
+  "environment": "Isolated PGlite; fixture users and storage metadata; no live writes",
+  "results": [
+    {
+      "name": "Only approved account owners can reserve a manuscript",
+      "status": "PASS"
+    },
+    {
+      "name": "Consent, descriptive fields, file size/type and owned path are enforced by the database",
+      "status": "PASS"
+    },
+    {
+      "name": "Insert cannot forge review, publication or completed-upload fields",
+      "status": "PASS"
+    },
+    {
+      "name": "Storage rejects anonymous, unapproved, unreserved and cross-owner writes",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing or mismatched file cannot be submitted as complete",
+      "status": "PASS"
+    },
+    {
+      "name": "Complete file finalizes once; repeated confirmation is safe",
+      "status": "PASS"
+    },
+    {
+      "name": "Submitted storage files cannot be overwritten, replaced or read by another pastor",
+      "status": "PASS"
+    },
+    {
+      "name": "Authors cannot set editorial decisions, feedback or immutable content",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrative review records reviewer and revision; authors see feedback",
+      "status": "PASS"
+    },
+    {
+      "name": "Review rejects missing feedback, unfinished files and direct publication",
+      "status": "PASS"
+    },
+    {
+      "name": "Current account revocation removes submission and storage access",
+      "status": "PASS"
+    },
+    {
+      "name": "Private bucket enforces five-megabyte PDF/DOCX configuration",
+      "status": "PASS"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ const storage={
 async function timedFetch(url,options={}){
  const controller=new AbortController(), abort=()=>controller.abort();
  if(options.signal?.aborted)controller.abort();options.signal?.addEventListener('abort',abort,{once:true});
- const timer=setTimeout(abort,TIMEOUT);
+ const timer=setTimeout(abort,String(url).includes('/storage/v1/')?60000:TIMEOUT);
  try{return await fetch(url,{...options,cache:'no-store',signal:controller.signal})}
  finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort)}
 }
@@ -60,12 +60,21 @@ async function req(path,method='GET',body,publicRequest=false){
  if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.startsWith('/rest/v1/cf4_events'))?'admin':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||!profile.approved))throw Error('Access must be verified before continuing.');
  const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
- if(path.startsWith('/rest/v1/cf4_events')&&method!=='GET')headers.Prefer='return=representation';
+ if((path.startsWith('/rest/v1/cf4_events')||path.startsWith('/rest/v1/resource_submissions'))&&method!=='GET')headers.Prefer='return=representation';
  if(!isPublic){const result=await client.auth.getSession();if(result.error||!result.data.session||!valid(ticket,id)||!fresh())throw Error('Your session changed. Please retry.');headers.Authorization='Bearer '+result.data.session.access_token}
  const response=await timedFetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const data=await response.json().catch(()=>null);if(!isPublic&&!valid(ticket,id))throw Error('Your account changed. Please retry.');
  if(!response.ok){if(!isPublic&&[401,403].includes(response.status)){invalidate();void refresh()}const error=Error(data?.message||data?.msg||'Request failed ('+response.status+').');error.code=data?.code;error.status=response.status;throw error}
  return data;
+}
+async function manuscript(action,path,file,expectedUser,mime){
+ const p=await requireAccess('approved');if(p.id!==expectedUser)throw Error('Your account changed. Please retry.');
+ if(!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/manuscript\.(pdf|docx)$/.test(path))throw Error('Invalid manuscript path.');
+ if(action!=='download'&&(!file||file.size<1||file.size>5242880||!['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(mime)))throw Error('Use a PDF or Word file up to 5 MB.');
+ const storageClient=client.storage.from('submitted-manuscripts');
+ const result=action==='download'?await storageClient.download(path):await storageClient.upload(path,new File([file],file.name,{type:mime,lastModified:file.lastModified}),{upsert:false,cacheControl:'0',contentType:mime});
+ const checked=await requireAccess('approved');if(checked.id!==expectedUser)throw Error('Your account changed. Please retry.');
+ if(result.error)throw result.error;return result.data;
 }
 function status(text){message=text;const el=document.getElementById('account-status');if(el)el.textContent=[message,accessError].filter(Boolean).join(' ')}
 async function run(action){if(busy)return;busy=true;setButtons();status('Working…');try{await action();if(message==='Working…')status('')}catch(error){status(error.name==='AbortError'?'Request timed out. Please retry.':error.message)}finally{busy=false;render()}}
@@ -117,10 +126,12 @@ function render(){
   }else if(!checking)el.insertAdjacentHTML('beforeend','<p class="note">Private features are hidden until access can be verified.</p>');
   el.insertAdjacentHTML('beforeend',`<button class="back" id="retry-account" ${busy||checking?'disabled':''}>Refresh account access</button> <button class="back" id="logout" ${busy?'disabled':''}>Sign out</button>`);
   el.querySelector('#retry-account').onclick=()=>{status('');void refresh()};el.querySelector('#logout').onclick=()=>{void run(signOut)};
+  if(fresh()&&profile.approved){el.insertAdjacentHTML('beforeend','<article data-private><h2>Contribute a ministry article</h2><button class="primary" id="article-submissions-link">My article submissions</button></article>');el.querySelector('#article-submissions-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Submissions'}))}
   if(fresh()&&profile.approved)el.insertAdjacentHTML('beforeend','<article data-private><h2>Protected contact access</h2><p>Open Connect Groups to view available contact details.</p></article>');
   if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
   if(fresh()&&profile.approved&&profile.role==='admin'){
-   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button type="button" class="primary" id="article-review-link">Review article submissions</button> <button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.querySelector('#article-review-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'ReviewSubmissions'}));
    el.querySelector('#events-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'EventsAdmin'}));
    el.querySelector('#users').onclick=()=>{void loadUsers()};
   }
@@ -151,5 +162,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,manuscript,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();
