@@ -4,7 +4,7 @@ const api=window.cfAccount,root=()=>document.getElementById('groups');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mine=false,generation=0,queued=false,working=false;
 async function render(){
- const el=root();if(!el)return;const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved;
+ const el=root();if(!el)return;const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved&&(p.connect_group_access===true||['admin','facilitator'].includes(p.role));
  el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone. Find a group for prayer, encouragement and mentoring.</p><p role="status">Loading groups…</p>';
  const current=()=>root()===el&&ticket===generation&&accessEpoch===api.epoch;
  try{
@@ -31,7 +31,7 @@ async function render(){
    if(!current())return;
    const privateReady=privateLoaded&&approved&&api.profile?.id===p.id&&api.profile?.approved;
    el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone.</p>'+
-    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':'Sign in with an approved account to see contact information and request membership.')+'</p>')+
+    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':p?.approved?'Pastors Connect Groups are reserved for pastors whose eligibility has been confirmed by Crossroads. Your account can use ministry resources, submit articles, and register for other events.':'Sign in with an approved pastor account to request Connect Group membership.')+'</p>')+
     (warning?'<p class="note" role="status">'+safe(warning)+'</p>':'')+'<p id="group-status" role="status" aria-live="polite"></p><div id="group-list"></div>';
    if(privateReady&&['admin','facilitator'].includes(p.role)){
     const b=document.createElement('button');b.className='primary';b.dataset.private='';b.textContent='Open facilitator dashboard';b.onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}));el.querySelector('#group-list').before(b);

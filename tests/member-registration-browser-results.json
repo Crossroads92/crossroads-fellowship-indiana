@@ -1,0 +1,13 @@
+{
+  "environment": "CUA local browser with production modules and fixture accounts",
+  "registration_fields": ["full_name", "email", "phone", "church_name", "ministry_role"],
+  "signup_permission_fields": false,
+  "approved_deacon_article_form": true,
+  "approved_deacon_connect_membership_button": false,
+  "approved_deacon_event_reservation_link": true,
+  "eligible_pastor_membership_button": true,
+  "admin_separate_general_and_connect_approval": true,
+  "profile_phone_update": true,
+  "phone_viewport": "390x844",
+  "horizontal_overflow": false
+}

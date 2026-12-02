@@ -1,0 +1,49 @@
+{
+  "environment": "Isolated PGlite, fixture accounts and storage metadata; no live test accounts",
+  "results": [
+    {
+      "name": "Existing Connect participants retain access; new approved members default to no Connect access",
+      "status": "PASS"
+    },
+    {
+      "name": "Contact information is editable only by its owner and visible only to owner or administrator",
+      "status": "PASS"
+    },
+    {
+      "name": "Members, deacons and elders cannot request membership through RPC, private implementation or direct insert",
+      "status": "PASS"
+    },
+    {
+      "name": "Editing a church role cannot change account approval, administrator role or pastor eligibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Nonpastoral members cannot load Connect contacts or private group snapshots",
+      "status": "PASS"
+    },
+    {
+      "name": "General account approval does not grant Connect access",
+      "status": "PASS"
+    },
+    {
+      "name": "An administrator can separately verify a pastor, who can then request and receive membership",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoking pastor eligibility blocks future access and reapproval without deleting membership history",
+      "status": "PASS"
+    },
+    {
+      "name": "General approved members can submit PDF manuscripts, receive review, and be published in their selected category",
+      "status": "PASS"
+    },
+    {
+      "name": "Only administrators may read account email/contact lists; eligibility changes are audited",
+      "status": "PASS"
+    },
+    {
+      "name": "Account revocation overrides pastor eligibility",
+      "status": "PASS"
+    }
+  ]
+}
