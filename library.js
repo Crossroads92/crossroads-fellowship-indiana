@@ -36,8 +36,8 @@ async function readArticle(row){
   size.onchange=()=>{content.style.setProperty('--reader-font-size',size.value+'px')};sizeLabel.append(size);actions.append(sizeLabel);
 
   if(mime==='application/pdf'){
-   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b8-sweet1');if(token!==readerTicket||!dialog.isConnected)return;
-   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b8-sweet1',document.baseURI).href;
+   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b9-messages1');if(token!==readerTicket||!dialog.isConnected)return;
+   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b9-messages1',document.baseURI).href;
    const loadingTask=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true});let renderTask=null,documentPDF=null;
    readerCleanup=()=>{renderTask?.cancel();void loadingTask.destroy()};
    documentPDF=await loadingTask.promise;if(token!==readerTicket||!dialog.isConnected)return;

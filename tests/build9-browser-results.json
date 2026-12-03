@@ -1,0 +1,14 @@
+{
+  "environment": "Local browser with production app modules and fixture accounts",
+  "meeting_time_and_multiline_location_saved": true,
+  "wife_sees_details_without_edit_controls": true,
+  "five_message_audiences_available": true,
+  "message_preview_shows_content_and_recipient_count": true,
+  "fixture_message_send_saved": true,
+  "member_sees_message_without_composer": true,
+  "unread_badge_visible": true,
+  "mark_read_clears_unread_count": true,
+  "phone_width": 390,
+  "horizontal_overflow": false,
+  "production_messages_sent": 0
+}

@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {createSweetSavvyDatabase,IDS:I}=require('./sweet-savvy-fixture.cjs');
+(async()=>{const f=await createSweetSavvyDatabase();try{
+ const original=(await f.db.query('select * from sweet_savvy_gatherings order by id limit 1')).rows[0];
+ const update=(actor,rev,time,location,id=original.id)=>f.as(actor,'select public.cf8_update_sweet_savvy_meeting($1,$2,$3,$4)',[id,rev,time,location]);
+ const current=async()=>(await f.db.query('select * from sweet_savvy_gatherings where id=$1',[original.id])).rows[0];
+ for(const actor of [null,I.member,I.fac,f.WIFE,f.OTHER_WIFE,f.PENDING_WIFE])await assert.rejects(update(actor,1,'10 a.m.','Example location'));
+ console.log('PASS guests, members, verified wives, pending wives and facilitators cannot edit');
+ await update(I.admin,1,' 10–11:30 a.m. Eastern ',' Example venue\n123 Test Street ');
+ const saved=await current();assert.equal(saved.meeting_time,'10–11:30 a.m. Eastern');assert.equal(saved.location,'Example venue\n123 Test Street');assert.equal(Number(saved.details_revision),2);assert.equal(saved.meeting_date.getTime(),original.meeting_date.getTime());
+ const wifeRows=await f.as(f.OTHER_WIFE,'select meeting_time,location from sweet_savvy_gatherings where id=$1',[original.id]);assert.equal(wifeRows.rows[0].location,saved.location);
+ console.log('PASS admin saves trimmed details, preserves date and verified wives read them');
+ await assert.rejects(update(I.admin,1,'stale','stale'));await assert.rejects(update(I.admin,2,'x'.repeat(101),'venue'));await assert.rejects(update(I.admin,2,'10 a.m.','x'.repeat(301)));await assert.rejects(update(I.admin,null,'x','x'));await assert.rejects(update(I.admin,2,null,'x'));await assert.rejects(update(I.admin,2,'x','x',f.id(99999)));assert.equal((await current()).location,saved.location);
+ await assert.rejects(f.as(f.OTHER_WIFE,"update sweet_savvy_gatherings set location='forged' where id=$1",[original.id]));
+ console.log('PASS stale, invalid and direct write attempts rejected without changes');
+ await update(I.admin,2,'','');assert.equal((await current()).meeting_time,'');assert.equal((await current()).location,'');
+ const audits=(await f.db.query("select * from cf3_private.cf3_audit where kind='sweet_savvy_meeting:update'")).rows;assert.equal(audits.length,2);
+ const perm=(await f.db.query("select has_function_privilege('anon','public.cf8_update_sweet_savvy_meeting(uuid,bigint,text,text)','EXECUTE') allowed")).rows[0];assert.equal(perm.allowed,false);
+ console.log('PASS admin can clear unknown details, changes are audited, anonymous RPC denied');
+ }finally{await f.db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

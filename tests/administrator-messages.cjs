@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createSweetSavvyDatabase,IDS:I}=require('./sweet-savvy-fixture.cjs');
+(async()=>{const f=await createSweetSavvyDatabase();try{
+ await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD9-MESSAGES.sql'),'utf8'));
+ const rpc=(actor,name,sql='',args=[])=>f.as(actor,'select public.cf9_message_'+name+'('+sql+') result',args).then(r=>r.rows[0].result);
+ const preview=(actor,a,g=null)=>rpc(actor,'preview','$1,$2',[a,g]);
+ let n=500;const send=async(a,g=null,id=f.id(++n),count=null)=>{const p=await preview(I.admin,a,g);return rpc(I.admin,'send','$1,$2,$3,$4,$5,$6',[id,a,g,'Test title','Test body',count??p.recipient_count])};
+ const inbox=actor=>rpc(actor,'inbox'),unread=actor=>rpc(actor,'unread');
+ const gid=(await f.db.query('select id from sweet_savvy_groups order by sort_order limit 1')).rows[0].id;
+ await f.action(f.OTHER_WIFE,'request_membership',{group_id:gid});await f.action(I.admin,'review_membership',{group_id:gid,user_id:f.OTHER_WIFE,expected_revision:1,status:'approved'});
+ for(const actor of [null,I.member,I.fac,I.pending,f.OTHER_WIFE]){await assert.rejects(preview(actor,'all_registered'));await assert.rejects(rpc(actor,'admin_data'));await assert.rejects(rpc(actor,'send','$1,$2,$3,$4,$5,$6',[f.id(++n),'all_registered',null,'T','B',1]))}
+ console.log('PASS only approved administrators can compose, preview, send or view sent history');
+ await assert.rejects(inbox(null));await assert.rejects(unread(null));
+ await send('connect_group',I.group);assert.equal((await inbox(I.member)).length,1);assert.equal((await inbox(I.fac)).length,1);assert.equal((await inbox(I.otherFac)).length,0);assert.equal((await inbox(f.OTHER_WIFE)).length,0);
+ await send('all_connect');assert.equal((await inbox(I.member)).length,2);assert.equal((await inbox(I.otherFac)).length,1);
+ await send('sweet_group',gid);assert.equal((await inbox(f.OTHER_WIFE)).length,1);assert.equal((await inbox(I.member)).length,2);
+ await send('all_sweet');assert.equal((await inbox(f.OTHER_WIFE)).length,2);assert.equal((await inbox(f.WIFE)).length,0);
+ console.log('PASS individual and all-group audiences remain isolated; pending wives excluded');
+ const id=f.id(++n);await send('all_registered',null,id);assert.equal((await inbox(I.pending)).length,1);assert.equal((await inbox(f.WIFE)).length,1);assert.equal(await unread(I.member),3);await send('all_registered',null,id);assert.equal(await unread(I.member),3);
+ await rpc(I.member,'mark_read','$1',[id]);assert.equal(await unread(I.member),2);assert.equal(await unread(I.pending),1);await rpc(I.member,'mark_read','$1',[id]);assert.equal(await unread(I.member),2);
+ const sweetId=(await inbox(f.OTHER_WIFE)).find(m=>m.id!==id).id;await assert.rejects(rpc(I.member,'mark_read','$1',[sweetId]));
+ console.log('PASS all registered includes pending accounts; retries do not duplicate; read status is per recipient');
+ await assert.rejects(send('all_registered',null,f.id(++n),1));await assert.rejects(preview(I.admin,'bad'));await assert.rejects(preview(I.admin,'connect_group'));await assert.rejects(preview(I.admin,'all_sweet',gid));await assert.rejects(preview(I.admin,'connect_group',I.inactive));
+ await assert.rejects(f.as(I.member,'select * from cf9_private.messages'));await assert.rejects(f.as(I.member,'update cf9_private.receipts set read_at=now()'));
+ await f.access(I.admin,f.OTHER_WIFE,true,false,false);assert.deepEqual((await inbox(f.OTHER_WIFE)).map(m=>m.id),[id]);assert.equal(await unread(f.OTHER_WIFE),1);
+ console.log('PASS invalid audiences, stale counts, direct table access and revoked group access denied');
+ const audits=(await f.db.query("select * from cf3_private.cf3_audit where kind='administrator_message:send'")).rows;assert.equal(audits.length,5);
+ const latest=await inbox(I.member);const older=await rpc(I.member,'inbox','$1',[latest[0].id]);assert.equal(older.length,2);assert.ok(older.every(m=>m.id!==latest[0].id));
+ const perms=(await f.db.query("select has_function_privilege('anon','public.cf9_message_send(uuid,text,uuid,text,text,integer)','EXECUTE') allowed")).rows[0];assert.equal(perms.allowed,false);
+ console.log('PASS auditing, private sender history, cursor pagination and anonymous RPC denial');
+ }finally{await f.db.close()}})().catch(e=>{console.error(e);process.exitCode=1});
