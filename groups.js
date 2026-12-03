@@ -2,10 +2,11 @@ window.cfGroups=(()=>{
 'use strict';
 const api=window.cfAccount,root=()=>document.getElementById('groups');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const programLinks=()=>{const p=api.profile;return p?.approved&&(p.sweet_savvy_access||p.role==='admin')?'<h1>Groups</h1><article class="sweet-savvy-entry" data-private><h2>Sweet &amp; Savvy Connections</h2><p>Friendship, prayer, and encouragement for pastors’ wives.</p><button class="primary" data-sweet-savvy>Open Sweet &amp; Savvy</button></article>':'<h1>Groups</h1>'};
 let mine=false,generation=0,queued=false,working=false;
 async function render(){
- const el=root();if(!el)return;const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved&&(p.connect_group_access===true||['admin','facilitator'].includes(p.role));
- el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone. Find a group for prayer, encouragement and mentoring.</p><p role="status">Loading groups…</p>';
+ const el=root();if(!el)return;el.onclick=event=>{if(event.target.closest('[data-sweet-savvy]'))window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))};const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved&&(p.connect_group_access===true||['admin','facilitator'].includes(p.role));
+ el.innerHTML=programLinks()+'<h2>Pastors Connect Groups</h2><p>You do not have to do ministry alone. Find a group for prayer, encouragement and mentoring.</p><p role="status">Loading groups…</p>';
  const current=()=>root()===el&&ticket===generation&&accessEpoch===api.epoch;
  try{
   const groups=await api.req('/rest/v1/connect_groups?select=id,name,region,description,facilitator_name,meeting_schedule,meeting_location,status&order=name','GET',undefined,true);
@@ -30,7 +31,7 @@ async function render(){
   function draw(){
    if(!current())return;
    const privateReady=privateLoaded&&approved&&api.profile?.id===p.id&&api.profile?.approved;
-   el.innerHTML='<h1>Pastors Connect Groups</h1><p>You do not have to do ministry alone.</p>'+
+   el.innerHTML=programLinks()+'<h2>Pastors Connect Groups</h2><p>You do not have to do ministry alone.</p>'+
     (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':p?.approved?'Pastors Connect Groups are reserved for pastors whose eligibility has been confirmed by Crossroads. Your account can use ministry resources, submit articles, and register for other events.':'Sign in with an approved pastor account to request Connect Group membership.')+'</p>')+
     (warning?'<p class="note" role="status">'+safe(warning)+'</p>':'')+'<p id="group-status" role="status" aria-live="polite"></p><div id="group-list"></div>';
    if(privateReady&&['admin','facilitator'].includes(p.role)){
@@ -66,7 +67,7 @@ async function render(){
    if(privateReady){el.querySelector('#all-groups').onclick=()=>{mine=false;draw()};el.querySelector('#my-groups').onclick=()=>{mine=true;draw()}}
   }
  }catch(error){if(current()){
-  el.innerHTML='<h1>Pastors Connect Groups</h1><p role="status">'+safe(error.name==='AbortError'?'Group request timed out. Please retry.':error.message)+'</p><button class="primary" id="retry-groups">Retry</button>';
+  el.innerHTML=programLinks()+'<h2>Pastors Connect Groups</h2><p role="status">'+safe(error.name==='AbortError'?'Group request timed out. Please retry.':error.message)+'</p><button class="primary" id="retry-groups">Retry</button>';
   el.querySelector('button').onclick=()=>{void render()};
  }}
 }

@@ -1,0 +1,18 @@
+{
+  "environment": "CUA local browser; production app modules with fixture accounts; no live users created",
+  "guest_program_link_hidden": true,
+  "verified_wife_groups_navigation": true,
+  "regional_group_count": 6,
+  "scheduled_date_count": 18,
+  "membership_starts_pending": true,
+  "administrator_approval_saved": true,
+  "member_approval_and_feedback_visible": true,
+  "unverified_wife_dates_hidden": true,
+  "ordinary_member_dates_hidden": true,
+  "ordinary_member_program_link_hidden": true,
+  "registration_category": "Pastor's Wife",
+  "owner_cannot_edit_protected_eligibility": true,
+  "administrator_eligibility_controls_available": true,
+  "phone_width": 390,
+  "horizontal_overflow": false
+}

@@ -1,0 +1,53 @@
+{
+  "environment": "Isolated PGlite fixtures; no live users or membership requests",
+  "results": [
+    {
+      "name": "Six regional groups and all 18 user-provided 2027 dates match exactly; times and locations remain unfilled",
+      "status": "PASS"
+    },
+    {
+      "name": "Guests, ordinary members, pastors and unapproved wives cannot read private schedules or request membership",
+      "status": "PASS"
+    },
+    {
+      "name": "Choosing Pastor’s Wife does not self-authorize access; only an administrator can confirm eligibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Sweet & Savvy eligibility does not grant pastor Connect Group signup",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrators can manage the private program but cannot join as a wife without verified wife eligibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Membership starts pending, requests are idempotent and supplied user IDs cannot impersonate another wife",
+      "status": "PASS"
+    },
+    {
+      "name": "Members cannot self-approve or write directly to membership tables; other wives cannot see their request",
+      "status": "PASS"
+    },
+    {
+      "name": "Administrator approval and feedback become visible to the requesting wife; stale decisions are rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Leaving and requesting again retain history and require fresh approval",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoking eligibility immediately hides schedules and requests and blocks subsequent membership approval",
+      "status": "PASS"
+    },
+    {
+      "name": "Wives see only their own membership records; administrator account lists include the protected eligibility flag",
+      "status": "PASS"
+    },
+    {
+      "name": "Eligibility and membership changes are audited and anonymous RPC execution is denied",
+      "status": "PASS"
+    }
+  ]
+}
