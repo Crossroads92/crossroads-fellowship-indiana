@@ -44,8 +44,11 @@ Deno.serve(async req=>{
    await rpc('cf10_email_set_config',{api_key:input.api_key,from_address:input.from_address});return reply({connected:true},200,origin);
   }
   if(input.action==='email_test'){
-   if(!user?.admin)return reply({error:'Administrator access required'},403,origin);
-   const testId=crypto.randomUUID();const status=await deliverEmail({id:testId,to:user.email,reply_to:user.email,title:'Crossroads Fellowship email delivery test',body:'Your Crossroads email delivery connection is working.',sender_name:'Crossroads Fellowship',unsubscribe_token:'00000000-0000-4000-8000-000000000000'},cfg);
+   if(!user)return reply({error:'Sign in required'},401,origin);
+   if(!cfg.email_api_key||!cfg.email_from)return reply({error:'Crossroads email delivery is not connected yet'},409,origin);
+   const target=await rpc('cf10_email_test_target',{target_user:user.id});
+   if(!target)return reply({error:'Choose Email or Both in My Account, or wait one minute before another test'},409,origin);
+   const testId=crypto.randomUUID();const status=await deliverEmail({id:testId,to:target.email,reply_to:user.admin?user.email:cfg.email_from,title:'Crossroads Fellowship email delivery test',body:'Your Crossroads email delivery connection is working.',sender_name:'Crossroads Fellowship',unsubscribe_token:target.unsubscribe_token},cfg);
    return reply({accepted:status>=200&&status<300},status>=200&&status<300?200:502,origin);
   }
   if(input.action==='test'){

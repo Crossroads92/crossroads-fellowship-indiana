@@ -12,6 +12,7 @@ const fetch=async(url,opt={})=>{
  if(name==='cf10_push_service_config')return Response.json(cfg);
  if(name==='cf10_push_claim_jobs')return Response.json([{id,lease_token:id,message_id:id,endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:'x',auth:'y'}}]);
  if(name==='cf10_email_claim_jobs')return Response.json([{id,lease_token:id,to:'recipient@example.test',reply_to:'sender@example.test',sender_name:'Sender',title:'Private subject',body:'Private email message',unsubscribe_token:id}]);
+ if(name==='cf10_email_test_target'){assert.equal(args.target_user,'member-id');return Response.json({email:'owner@example.test',unsubscribe_token:id})}
  if(name==='cf10_push_test_target'){assert.equal(args.target_user,'member-id');return Response.json({endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:'x',auth:'y'}})}
  return Response.json(null);
 };
@@ -22,6 +23,7 @@ const post=(action,token,extra={},origin=APP)=>handler(new Request(BASE+'/functi
 (async()=>{
  assert.equal((await post('dispatch',null)).status,401);assert.equal((await post('dispatch','member')).status,403);assert.equal((await post('initialize','member')).status,403);assert.equal((await post('email_config','member')).status,403);assert.equal((await post('dispatch','admin',{},'https://evil.test')).status,403);
  const dispatch=await post('dispatch',cfg.dispatch_token);assert.equal(dispatch.status,200);assert.equal(pushes.length,1);assert.equal(pushes[0].body.body,'A new message is available. Open the app to read it.');assert.ok(!JSON.stringify(pushes[0].body).includes('Private'));assert.equal(emails.length,1);assert.equal(emails[0].body.reply_to,'sender@example.test');assert.equal(emails[0].body.to.length,1);assert.ok(emails[0].headers['Idempotency-Key']);assert.equal(emails[0].body.headers['List-Unsubscribe-Post'],'List-Unsubscribe=One-Click');assert.equal((await dispatch.text()).includes(cfg.private_key),false);
+ await post('email_test','member',{to:'forged@example.test',user_id:'forged'});assert.equal(emails.at(-1).body.to[0],'owner@example.test');
  await post('test','member',{device_token:id,user_id:'forged'});assert.equal(pushes.at(-1).body.body,'Push notifications are working on this device.');
  const before=calls.length;await handler(new Request(BASE+'/functions/v1/administrator-push?unsubscribe='+id));assert.equal(calls.length,before);assert.equal((await handler(new Request(BASE+'/functions/v1/administrator-push?unsubscribe='+id,{method:'POST'}))).status,200);
  console.log('PASS worker authentication, audience-based claims, generic push payload, email Reply-To, deduplication header and safe unsubscribe confirmation');
