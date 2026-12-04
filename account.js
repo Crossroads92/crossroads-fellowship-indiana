@@ -4,6 +4,14 @@ window.cfAccount = (() => {
 const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
 const columns='id,full_name,church_name,ministry_role,phone,role,approved,connect_group_access,sweet_savvy_access,message_email_opt_in,message_push_opt_in', PERIOD=30000, TIMEOUT=12000;
 let session=null, profile=null, checking=true, busy=false, mode='login', epoch=0, checkedAt=0, pending=null, pendingEpoch=-1, message='', storageWarning='', locallySignedOut=false, storageFailed=false, accessError='';
+const RECOVERY_KEY='cf-password-recovery',RECOVERY_URL='https://crossroads-fellowship-indiana.vercel.app/';
+let recoveryUser=null,recoveryUntil=0;
+try{const saved=JSON.parse(sessionStorage.getItem(RECOVERY_KEY)||'null');if(saved?.user&&saved.until>Date.now()){recoveryUser=saved.user;recoveryUntil=saved.until}}catch{}
+const callbackParams=new URLSearchParams(location.hash.slice(1));
+const resetLinkError=callbackParams.has('error')||callbackParams.has('error_code');
+function clearRecovery(){recoveryUser=null;recoveryUntil=0;try{sessionStorage.removeItem(RECOVERY_KEY)}catch{}}
+function recoveryActive(){return !!recoveryUser&&session?.user?.id===recoveryUser}
+function openAccount(){if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',openAccount,{once:true});return}window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Account'}))}
 const drafts=new Map(), memory=new Map(), root=()=>document.getElementById('account');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields=value=>Object.fromEntries(['full_name','church_name','ministry_role','phone'].map(k=>[k,String(value?.[k]??'').trim().slice(0,k==='phone'?40:200)]));
@@ -29,9 +37,9 @@ catch{checking=false;message='Account services could not start. Reload to retry.
 function emit(){window.dispatchEvent(new CustomEvent('cf:access',{detail:{epoch,checking}}));render()}
 function invalidate(){epoch++;profile=null;checkedAt=0;emit()}
 function valid(ticket,id){return ticket===epoch&&session?.user?.id===id}
-function fresh(){return !!profile&&!checking&&Date.now()-checkedAt<PERIOD}
+function fresh(){return !recoveryActive()&&!!profile&&!checking&&Date.now()-checkedAt<PERIOD}
 async function refresh(){
- if(!client||locallySignedOut)return null;
+ if(!client||locallySignedOut||recoveryActive())return null;
  if(pending&&pendingEpoch===epoch)return pending;
  checking=true;invalidate();const ticket=epoch;pendingEpoch=ticket;
  const job=(async()=>{try{
@@ -114,11 +122,27 @@ async function signUp(email,password,values){
  // Email confirmation commonly returns no session. Never attempt an anonymous profile write.
  if(result.data.session){session=result.data.session;invalidate();await refresh()}
 }
-async function signOut(){
+async function requestPasswordReset(email){
+ if(!client)throw Error('Account services unavailable.');
+ const result=await client.auth.resetPasswordForEmail(email,{redirectTo:RECOVERY_URL});
+ if(result.error){if(result.error.status===429)throw Error('Please wait a minute before requesting another reset email.');throw result.error}
+ status('If an account exists for that address, a password reset email has been requested. Check your inbox and junk folder, then open the newest link.');
+}
+async function updateRecoveredPassword(password,confirmation){
+ if(!recoveryActive()||recoveryUntil<=Date.now())throw Error('This reset session has expired. Request a new password reset email.');
+ if(password.length<12)throw Error('Use a password with at least 12 characters.');
+ if(password!==confirmation)throw Error('The two passwords do not match.');
+ const expected=recoveryUser,verified=await client.auth.getUser();
+ if(verified.error||verified.data.user?.id!==expected)throw Error('This reset link is no longer valid. Request a new password reset email.');
+ const result=await client.auth.updateUser({password});if(result.error)throw result.error;
+ clearRecovery();await signOut('global');mode='login';
+ status(message.startsWith('Unable to finish sign-out')?'Password updated. Sign-out could not finish on every device; sign in with your new password.':'Password updated. Sign in with your new password.');
+}
+async function signOut(scope='local'){
  try{await window.cfPush?.beforeSignOut()}catch{}
- locallySignedOut=true;accessError='';session=null;checking=false;drafts.clear();invalidate();
+ clearRecovery();locallySignedOut=true;accessError='';session=null;checking=false;drafts.clear();invalidate();
  await client.auth.stopAutoRefresh();
- let result;try{result=await client.auth.signOut({scope:'local'})}finally{storage.removeItem('cf-auth-cwpwvintxemnquiemnqw');storage.removeItem('cf-auth-cwpwvintxemnquiemnqw-user')}
+ let result;try{result=await client.auth.signOut({scope})}finally{storage.removeItem('cf-auth-cwpwvintxemnquiemnqw');storage.removeItem('cf-auth-cwpwvintxemnquiemnqw-user')}
 
  if(result.error){status('Unable to finish sign-out. Retry when connected. Private content is hidden.');return}
  status('Signed out on this device.');
@@ -128,13 +152,26 @@ function render(){
  const focused=el.contains(document.activeElement)?document.activeElement:null,name=focused?.name,start=focused?.selectionStart,end=focused?.selectionEnd;
  const form=el.querySelector('#profile-form');if(form&&form.dataset.user===session?.user?.id)drafts.set(form.dataset.user,fields(Object.fromEntries(new FormData(form))));
  const authForm=el.querySelector('#auth-form'),authValues=authForm?Object.fromEntries(new FormData(authForm)):null;
+ const recoveryForm=el.querySelector('#password-update-form'),recoveryValues=recoveryForm?.dataset.user===recoveryUser?Object.fromEntries(new FormData(recoveryForm)):null;
  el.innerHTML='<h1>My Account</h1><p class="note">Sign-in stays on this browser between visits. Ministry worksheets remain on this device. Sign out on shared devices.</p>';
  if(storageWarning)el.insertAdjacentHTML('beforeend','<p class="note">'+safe(storageWarning)+'</p>');
  if(checking)el.insertAdjacentHTML('beforeend','<p role="status" aria-live="polite">Checking account access…</p>');
  if(!client){el.insertAdjacentHTML('beforeend','<p role="alert">'+safe(message)+'</p>');return}
- if(!session){
-  el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<p>Church members, deacons, elders, ministry leaders, church staff, pastors, and pastors’ wives are welcome to register.</p>'+profileFields({})+'<label>Message notifications (optional)<select name="notification_choice"><option value="in_app">In-app only — no email or push alerts</option><option value="email">Email</option><option value="push">Push notifications</option><option value="both">Email and push notifications</option></select></label><p>Messages are always available inside the app. You can change this choice in My Account. Push requires permission on each device after sign-in. Email alerts require Crossroads email delivery to be active.</p>':''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form><button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
+ if(recoveryActive()){
+  const expired=recoveryUntil<=Date.now();
+  el.insertAdjacentHTML('beforeend',`<article><h2>Choose a new password</h2><p>${expired?'This reset session has expired. Request a new reset email.':'Set a new Crossroads account password with at least 12 characters. After saving, sign in again on your devices.'}</p>${expired?'':`<form id="password-update-form" data-user="${safe(recoveryUser)}"><label>New password<input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" minlength="12" required></label><button class="primary" ${busy?'disabled':''}>${busy?'Saving…':'Save new password'}</button></form>`}<button class="back" id="cancel-password-reset" ${busy?'disabled':''}>${expired?'Request a new reset email':'Cancel password reset'}</button></article>`);
+  if(recoveryValues)for(const input of el.querySelectorAll('#password-update-form input'))input.value=recoveryValues[input.name]||'';
+  if(!expired)el.querySelector('#password-update-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);void run(()=>updateRecoveredPassword(f.get('new_password'),f.get('confirm_password')))};
+  el.querySelector('#cancel-password-reset').onclick=()=>{void run(async()=>{await signOut();mode=expired?'reset':'login';status('')})};
+ }else if(!session&&mode==='reset'){
+  el.insertAdjacentHTML('beforeend',`<article><h2>Reset your password</h2><p>Enter the email address you use for Crossroads. We will send a link so you can choose a new password.</p><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><button class="primary" ${busy||checking?'disabled':''}>${busy?'Sending…':'Send reset email'}</button></form><button class="back" id="return-to-sign-in" ${busy?'disabled':''}>Return to sign in</button></article>`);
+  if(authValues)el.querySelector('[name="email"]').value=authValues.email||'';
+  el.querySelector('#auth-form').onsubmit=e=>{e.preventDefault();const email=new FormData(e.target).get('email').trim();void run(()=>requestPasswordReset(email))};
+  el.querySelector('#return-to-sign-in').onclick=()=>{mode='login';status('');render()};
+ }else if(!session){
+  el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<p>Church members, deacons, elders, ministry leaders, church staff, pastors, and pastors’ wives are welcome to register.</p>'+profileFields({})+'<label>Message notifications (optional)<select name="notification_choice"><option value="in_app">In-app only — no email or push alerts</option><option value="email">Email</option><option value="push">Push notifications</option><option value="both">Email and push notifications</option></select></label><p>Messages are always available inside the app. You can change this choice in My Account. Push requires permission on each device after sign-in. Email alerts require Crossroads email delivery to be active.</p>':''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form>${mode==='login'?'<button class="back" id="forgot-password">Forgot password?</button>':''}<button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
   if(authValues)for(const input of el.querySelectorAll('#auth-form input,#auth-form select'))input.value=authValues[input.name]||'';
+  if(mode==='login')el.querySelector('#forgot-password').onclick=()=>{mode='reset';status('');render()};
   el.querySelector('#switch-auth').onclick=()=>{mode=mode==='login'?'register':'login';el.querySelector('#auth-form').reset();status('');render()};
   el.querySelector('#auth-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),currentMode=mode;void run(()=>currentMode==='register'?signUp(f.get('email').trim(),f.get('password'),Object.fromEntries(f)):signIn(f.get('email').trim(),f.get('password')))};
  }else{
@@ -164,7 +201,7 @@ function render(){
   }
  }
  el.insertAdjacentHTML('beforeend','<p id="account-status" role="status" aria-live="polite">'+safe([message,accessError].filter(Boolean).join(' '))+'</p>');
- if(name){const input=el.querySelector(`[name="${name}"]`);if(input){input.focus();if(typeof start==='number')input.setSelectionRange(start,end)}}
+ if(name){const input=el.querySelector(`[name="${name}"]`);if(input){input.focus();if(typeof start==='number'&&['text','search','url','tel','password'].includes(input.type))input.setSelectionRange(start,end)}}
 }
 async function loadUsers(){
  if(busy)return;busy=true;setButtons();
@@ -181,9 +218,19 @@ async function loadUsers(){
 }
 if(client)client.auth.onAuthStateChange((event,next)=>{
  // Synchronous callback: defer Auth calls to avoid its session lock.
- if(locallySignedOut&&next)return;if(!next)drafts.clear();session=next;checking=!!next;invalidate();
+ if(event==='PASSWORD_RECOVERY'&&next){
+  locallySignedOut=false;session=next;recoveryUser=next.user.id;recoveryUntil=Date.now()+3600000;
+  try{sessionStorage.setItem(RECOVERY_KEY,JSON.stringify({user:recoveryUser,until:recoveryUntil}))}catch{}
+  checking=false;drafts.clear();message='Choose a new password below.';invalidate();setTimeout(openAccount,0);return;
+ }
+ if(locallySignedOut&&next)return;
+ if(recoveryUser&&(!next||next.user.id!==recoveryUser))clearRecovery();
+ if(!next)drafts.clear();session=next;
+ if(recoveryActive()){checking=false;invalidate();if(event==='INITIAL_SESSION')setTimeout(openAccount,0);return}
+ checking=!!next;invalidate();
  if(next)setTimeout(()=>{void refresh()},0);else{checking=false;emit()}
 });
+if(resetLinkError)setTimeout(()=>{mode='reset';status('This reset link is invalid or has expired. Request a new reset email.');history.replaceState(null,'',location.pathname+location.search);openAccount()},0);
 window.addEventListener('focus',()=>{void refresh()});window.addEventListener('online',()=>{void refresh()});
 window.addEventListener('offline',()=>{checking=false;invalidate();status('Offline. Private features are hidden until access can be verified.')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
