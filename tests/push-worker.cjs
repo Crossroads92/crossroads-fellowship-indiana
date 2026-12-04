@@ -8,6 +8,7 @@ const fetch=async(url,opt={})=>{
  if(url.includes('/rest/v1/profiles?'))return Response.json([{role:url.includes('admin-id')?'admin':'member',approved:true}]);
  if(url==='https://api.resend.com/emails'){emails.push({body:JSON.parse(opt.body),headers:opt.headers});return Response.json({id:'accepted'})}
  const name=url.split('/').at(-1),args=JSON.parse(opt.body||'{}');
+ if(name==='cf10_push_service_actor')return Response.json({exists:true,admin:args.target_user==='admin-id'});
  if(name==='cf10_push_service_config')return Response.json(cfg);
  if(name==='cf10_push_claim_jobs')return Response.json([{id,lease_token:id,message_id:id,endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:'x',auth:'y'}}]);
  if(name==='cf10_email_claim_jobs')return Response.json([{id,lease_token:id,to:'recipient@example.test',reply_to:'sender@example.test',sender_name:'Sender',title:'Private subject',body:'Private email message',unsubscribe_token:id}]);
