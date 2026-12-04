@@ -4,7 +4,10 @@ window.cfPush=(()=>{
 const api=window.cfAccount,root=()=>document.getElementById('push-settings'),KEY='cf-push-device';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const supported=()=>!!window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
-let preferenceDraft=null,emailFormOpen=false;
+let preferenceDraft=null,emailFormOpen=false,emailPasswordDraft='',emailDraftTimer=null,emailFeedback='';
+// A short-lived draft survives routine access checks; never use browser storage for credentials.
+function clearEmailDraft(){emailPasswordDraft='';clearTimeout(emailDraftTimer);emailDraftTimer=null}
+function rememberEmailDraft(value){clearEmailDraft();emailPasswordDraft=value;if(value)emailDraftTimer=setTimeout(()=>{clearEmailDraft();const field=root()?.querySelector('[name=app_password]');if(field)field.value=''},120000)}
 let seq=0,owner=null,config=null,enabled=false,busy=false,loading=false,notice='';
 function token(create=false){try{let value=localStorage.getItem(KEY);if(!value&&create){value=crypto.randomUUID();localStorage.setItem(KEY,value)}return value}catch{if(create)throw Error('Device storage must be available to enable push notifications.');return null}}
 function bytes(key){const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
@@ -18,8 +21,21 @@ function draw(){
  function button(label,action){const b=document.createElement('button');b.className='primary';b.textContent=label;b.disabled=busy||loading;b.onclick=action;actions.append(b)}
  if(config&&!config.ready){if(api.profile.approved&&api.profile.role==='admin')button('Set up push notifications',()=>{void run(async()=>{await api.pushRequest('initialize');notice='Push notifications are ready. Each person can enable them on their own device.'})});else actions.textContent='Crossroads is completing push notification setup.';return}
  if(api.profile.approved&&api.profile.role==='admin'&&config?.ready){
-  const details=document.createElement('details');details.open=emailFormOpen;details.innerHTML='<summary>Connect Gmail email delivery</summary><p>Send Crossroads messages from indianapastors@gmail.com. Replies go to the administrator who sent each message.</p><p>Use a Google app password created for this app. Your normal Gmail password is not accepted.</p><p><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Create a Google app password</a> (requires Google 2-Step Verification).</p><form id="email-connection"><label>Gmail sender address<input name="gmail_address" type="email" required readonly value="indianapastors@gmail.com"></label><label>Google app password<input name="app_password" type="password" required autocomplete="off"></label><button class="primary" '+(busy?'disabled':'')+'>Connect Gmail delivery</button></form>';
-  details.ontoggle=()=>{emailFormOpen=details.open};details.querySelector('form').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));void run(async()=>{await api.pushRequest('gmail_config',null,values);notice='Gmail delivery connected. Use the test email button to confirm delivery.'})};actions.before(details);
+  const details=document.createElement('details');details.open=emailFormOpen;details.innerHTML='<summary>Connect Gmail email delivery</summary><p>Send Crossroads messages from indianapastors@gmail.com. Replies go to the administrator who sent each message.</p><p>Use a Google app password created for this app. Your normal Gmail password is not accepted.</p><p><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Create a Google app password</a> (requires Google 2-Step Verification).</p><form id="email-connection"><label>Gmail sender address<input name="gmail_address" type="email" required readonly value="indianapastors@gmail.com"></label><label>Google app password<input name="app_password" type="password" required autocomplete="off"></label><button class="primary" '+(busy||loading?'disabled':'')+'>'+(busy?'Connecting…':'Connect Gmail delivery')+'</button><p data-email-feedback role="status" aria-live="polite"></p></form>';
+  details.ontoggle=()=>{emailFormOpen=details.open};
+  const emailForm=details.querySelector('form'),passwordField=emailForm.elements.app_password,feedback=details.querySelector('[data-email-feedback]');
+  passwordField.value=emailPasswordDraft;passwordField.disabled=busy;passwordField.oninput=()=>{rememberEmailDraft(passwordField.value);emailFeedback='';feedback.textContent=''};feedback.textContent=emailFeedback;
+  emailForm.onsubmit=e=>{
+   e.preventDefault();if(busy||loading)return;const password=passwordField.value.replace(/\s/g,'');
+   if(!/^[A-Za-z0-9]{16}$/.test(password)){emailFeedback='Use the 16-character app password Google created, not your regular Gmail password. Spaces are allowed.';feedback.textContent=emailFeedback;passwordField.focus();return}
+   rememberEmailDraft(password);emailFormOpen=true;emailFeedback='Connecting to Gmail…';notice='Connecting to Gmail…';
+   void run(async()=>{try{
+    await api.pushRequest('gmail_config',null,{gmail_address:'indianapastors@gmail.com',app_password:password});
+    const saved=await api.req('/rest/v1/rpc/cf10_push_config');
+    if(!saved.email_ready||saved.email_provider!=='gmail'||saved.email_sender!=='indianapastors@gmail.com')throw Error('Google responded, but the connection was not saved. Please retry.');
+    config=saved;clearEmailDraft();emailFeedback='Gmail delivery connected. Sender: indianapastors@gmail.com.';notice=emailFeedback;
+   }catch(error){emailFeedback=error.message||'Gmail could not connect. Check the app password and retry.';throw error}});
+  };actions.before(details);
   button('Check Gmail connection',()=>{void run(async()=>{await api.pushRequest('gmail_connection_check');notice='The app can reach Gmail securely. Connect a Google app password to activate delivery.'})});
  }
  if(config?.email_ready&&(api.profile.message_email_opt_in||api.profile.role==='admin'))button('Send a test email to my address',()=>{void run(async()=>{await api.pushRequest('email_test');notice='Test email accepted for your verified account address. Check your inbox and spam folder.'})});
@@ -51,8 +67,8 @@ async function load(){
 }
 async function disable(){try{if(token())await api.req('/rest/v1/rpc/cf10_push_disable','POST',{device_token:token()})}finally{if(supported()){const registration=await navigator.serviceWorker.getRegistration('./');await (await registration?.pushManager.getSubscription())?.unsubscribe()}}enabled=false;notice='Push notifications turned off on this device.'}
 async function run(action){if(busy||!api.profile)return;const actor=api.profile.id;busy=true;draw();try{await action()}catch(e){if(api.profile?.id===actor)notice=e.message||'Notifications could not be updated.'}finally{busy=false;if(api.profile?.id===actor){draw();void load()}}}
-function render(){const p=api.profile;if(!p)return;if(owner!==p.id){owner=p.id;config=null;enabled=false;notice='';preferenceDraft=null;emailFormOpen=false}draw();if(!busy)void load()}
-async function beforeSignOut(){if(token()&&supported())await disable()}
+function render(){const p=api.profile;if(!p)return;if(!p.approved||p.role!=='admin'){clearEmailDraft();emailFeedback=''}if(owner!==p.id){clearEmailDraft();emailFeedback='';owner=p.id;config=null;enabled=false;notice='';preferenceDraft=null;emailFormOpen=false}draw();if(!busy)void load()}
+async function beforeSignOut(){clearEmailDraft();emailFeedback='';if(token()&&supported())await disable()}
 async function dispatch(){try{if(api.profile?.role==='admin')await api.pushRequest('dispatch')}catch{/* Scheduled delivery retries queued notifications. */}}
 return {render,beforeSignOut,dispatch};
 })();
