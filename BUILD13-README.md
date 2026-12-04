@@ -1,0 +1,7 @@
+# Administrator messages to one registered user
+
+Administrators can choose One registered user, select a recipient by name and email, preview the exact one-person audience and send through the existing message workflow. Messages create one inbox receipt and use the normal consent-based email/push queues. A registered user does not need Connect Group or Sweet & Savvy eligibility to receive a direct administrator message. Other existing audiences retain their permissions and recipient rules.
+
+Apply database/BUILD13-DIRECT-MESSAGES.sql once after the existing messaging migrations. The existing group_id column and target_group RPC parameter also carry a registered profile UUID when audience is registered_user; this preserves existing RPC signatures and queue/inbox audience checks. The target is validated against registered profiles. Only approved administrators can list recipients, preview or send. No new client grants, read receipts, transport secrets or public data tables are introduced.
+
+Validation: the isolated push/email database suite verifies a one-person preview, one receipt, one queued email, one queued device push, a member without group access, anonymous/non-administrator denial, and no message or queued alert for another opted-in account. Existing group/audience, consent, expiry, retry and notification tests remain passing. Live delivery requires an authenticated administrator to send and the intended recipient to confirm email and device receipt.
