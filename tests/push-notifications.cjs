@@ -9,6 +9,7 @@ const {createSweetSavvyDatabase,IDS:I}=require('./sweet-savvy-fixture.cjs');
  await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD10-PUSH.sql'),'utf8'));
  await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD10-EMAIL.sql'),'utf8'));
  await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD10-EMAIL-SELF-TEST.sql'),'utf8'));
+ await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD11-GMAIL.sql'),'utf8'));
  await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD10-WORKER-ACCOUNT.sql'),'utf8'));
  await assert.rejects(f.as(I.member,'select public.cf10_push_service_actor($1)',[I.admin]));
  assert.equal((await f.as(null,'select public.cf10_push_service_actor($1) result',[I.admin],'service_role')).rows[0].result.admin,true);
@@ -51,5 +52,12 @@ const {createSweetSavvyDatabase,IDS:I}=require('./sweet-savvy-fixture.cjs');
  assert.equal((await f.db.query('select message_email_opt_in from profiles where id=$1',[I.member])).rows[0].message_email_opt_in,false);
  assert.equal((await f.db.query('select state from cf10_private.email_deliveries')).rows[0].state,'cancelled');
  console.log('PASS email consent, one-recipient email queue, sender Reply-To and unsubscribe cancellation');
+ await assert.rejects(f.as(I.admin,'select public.cf11_gmail_set_config($1,$2)',['indianapastors@gmail.com','abcdefghijklmnop']));
+ await assert.rejects(f.as(null,'select public.cf11_gmail_set_config($1,$2)',['other@gmail.com','abcdefghijklmnop'],'service_role'));
+ await f.as(null,'select public.cf11_gmail_set_config($1,$2)',['Indianapastors@gmail.com','abcd efgh ijkl mnop'],'service_role');
+ const gmail=await service('service_config');assert.equal(gmail.email_provider,'gmail');assert.equal(gmail.email_from,'indianapastors@gmail.com');assert.equal(gmail.email_api_key,'abcdefghijklmnop');
+ const publicConfig=await rpc(I.member,'config');assert.equal(publicConfig.email_sender,'indianapastors@gmail.com');assert.equal(publicConfig.email_api_key,undefined);
+ console.log('PASS Gmail fixed-account configuration, protected secret storage and no browser credential disclosure');
+
 
  }finally{await f.db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

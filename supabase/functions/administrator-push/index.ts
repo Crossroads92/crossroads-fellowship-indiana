@@ -1,4 +1,5 @@
 import webpush from 'npm:web-push@3.6.7';
+import nodemailer from 'npm:nodemailer@10.6.3';
 import { timingSafeEqual } from 'node:crypto';
 const APP='https://crossroads-fellowship-indiana.vercel.app';
 const BASE=Deno.env.get('SUPABASE_URL')!;
@@ -11,10 +12,21 @@ const same=(a:string,b:string)=>{const x=new TextEncoder().encode(a),y=new TextE
 function payload(tag:string,test=false){return JSON.stringify({title:'Crossroads Fellowship',body:test?'Push notifications are working on this device.':'A new message is available. Open the app to read it.',url:APP+'/#messages',tag:'crossroads-'+tag})}
 function validEndpoint(endpoint:string){try{const u=new URL(endpoint);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/.test(u.hostname)}catch{return false}}
 async function deliver(target:any,body:string,cfg:any){if(!validEndpoint(target.endpoint))return 400;try{const r=await webpush.sendNotification({endpoint:target.endpoint,keys:target.keys},body,{vapidDetails:{subject:APP,publicKey:cfg.public_key,privateKey:cfg.private_key},TTL:3600,timeout:8000,urgency:'normal'});return r.statusCode}catch(e){return Number((e as any)?.statusCode)||0}}
+const gmailTransport=(password?:string)=>nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,
+ ...(password?{auth:{user:'indianapastors@gmail.com',pass:password}}:{}),connectionTimeout:8000,greetingTimeout:5000,socketTimeout:8000,tls:{minVersion:'TLSv1.2'}});
 async function deliverEmail(job:any,cfg:any){
  if(!cfg.email_api_key||!cfg.email_from)return 503;
  const unsubscribe=BASE+'/functions/v1/administrator-push?unsubscribe='+job.unsubscribe_token;
  const text=job.body+'\n\nFrom: '+job.sender_name+'\nOpen Crossroads Fellowship: '+APP+'/#messages\n\nTurn off email messages: '+unsubscribe+'\nChange notification preferences in My Account.';
+ if(cfg.email_provider==='gmail'){
+  if(cfg.email_from!=='indianapastors@gmail.com')return 400;
+  const transport=gmailTransport(cfg.email_api_key);
+  try{const result=await transport.sendMail({from:{name:'Crossroads Fellowship',address:cfg.email_from},to:job.to,replyTo:job.reply_to,subject:job.title,text,
+   messageId:'<crossroads-'+job.id+'@gmail.com>',disableFileAccess:true,disableUrlAccess:true,
+   headers:{'List-Unsubscribe':'<'+unsubscribe+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}});
+   return result.accepted?.some((address:any)=>String(address).toLowerCase()===String(job.to).toLowerCase())?200:400;
+  }catch(error){const e=error as any;if(e.command==='DATA'&&e.code==='ETIMEDOUT')return 409;return e.responseCode>=500?400:e.responseCode>=400?503:0}finally{transport.close()}
+ }
  try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+cfg.email_api_key,'Content-Type':'application/json','Idempotency-Key':'crossroads-message-'+job.id},body:JSON.stringify({from:'Crossroads Fellowship <'+cfg.email_from+'>',to:[job.to],reply_to:job.reply_to,subject:job.title,text,headers:{'List-Unsubscribe':'<'+unsubscribe+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(8000)});return r.status}catch{return 0}
 }
 Deno.serve(async req=>{
@@ -39,6 +51,17 @@ Deno.serve(async req=>{
    return reply({ready:true,public_key:cfg.public_key},200,origin);
   }
   if(!cfg)return reply({error:'An administrator must finish notification setup first'},409,origin);
+  if(input.action==='gmail_connection_check'){
+   if(!user?.admin)return reply({error:'Administrator access required'},403,origin);
+   const transport=gmailTransport();try{await transport.verify();return reply({reachable:true},200,origin)}catch{return reply({error:'The app could not reach Gmail securely. Please retry.'},502,origin)}finally{transport.close()}
+  }
+  if(input.action==='gmail_config'){
+   if(!user?.admin)return reply({error:'Administrator access required'},403,origin);
+   const address=String(input.gmail_address||'').trim().toLowerCase(),password=String(input.app_password||'').replace(/\s/g,'');
+   if(address!=='indianapastors@gmail.com'||!(/^[A-Za-z0-9]{16}$/).test(password))return reply({error:'Use indianapastors@gmail.com and its 16-character Google app password'},400,origin);
+   const transport=gmailTransport(password);try{await transport.verify()}catch{return reply({error:'Gmail did not authorize the connection. Check the Google app password and account settings.'},502,origin)}finally{transport.close()}
+   await rpc('cf11_gmail_set_config',{gmail_address:address,app_password:password});return reply({connected:true,sender:address},200,origin);
+  }
   if(input.action==='email_config'){
    if(!user?.admin)return reply({error:'Administrator access required'},403,origin);
    await rpc('cf10_email_set_config',{api_key:input.api_key,from_address:input.from_address});return reply({connected:true},200,origin);
