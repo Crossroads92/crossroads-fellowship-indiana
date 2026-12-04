@@ -14,6 +14,7 @@ const fetch=async(url,opt={})=>{
  if(name==='cf10_email_claim_jobs')return Response.json([{id,lease_token:id,to:'recipient@example.test',reply_to:'sender@example.test',sender_name:'Sender',title:'Private subject',body:'Private email message',unsubscribe_token:id}]);
  if(name==='cf10_email_test_target'){assert.equal(args.target_user,'member-id');return Response.json({email:'owner@example.test',unsubscribe_token:id})}
  if(name==='cf10_push_test_target'){assert.equal(args.target_user,'member-id');return Response.json({endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:'x',auth:'y'}})}
+ if(['cf11_gmail_set_config','cf10_email_set_config','cf10_push_finish_job','cf10_email_finish_job'].includes(name))return new Response(null,{status:204});
  return Response.json(null);
 };
 const webpush={generateVAPIDKeys(){return {publicKey:cfg.public_key,privateKey:cfg.private_key}},async sendNotification(target,body,options){pushes.push({target,body:JSON.parse(body),options});return {statusCode:201}}};
