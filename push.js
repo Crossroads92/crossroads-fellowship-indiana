@@ -1,0 +1,53 @@
+/* Device-level opt-in. No permission prompt runs until the user taps Enable. */
+window.cfPush=(()=>{
+'use strict';
+const api=window.cfAccount,root=()=>document.getElementById('push-settings'),KEY='cf-push-device';
+const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const supported=()=>!!window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+let preferenceDraft=null,emailFormOpen=false;
+let seq=0,owner=null,config=null,enabled=false,busy=false,loading=false,notice='';
+function token(create=false){try{let value=localStorage.getItem(KEY);if(!value&&create){value=crypto.randomUUID();localStorage.setItem(KEY,value)}return value}catch{if(create)throw Error('Device storage must be available to enable push notifications.');return null}}
+function bytes(key){const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+function draw(){
+ const el=root();if(!el||!api.profile)return;el.innerHTML='<article><h2>Message notifications</h2><div data-preferences></div><h3>Push notifications on this device</h3><p>Get a device alert when an administrator sends you a message. Message content stays inside the app.</p><p role="status" aria-live="polite">'+safe(notice||(!config?'Checking notification settings…':enabled?'Enabled on this device.':'Not enabled on this device.'))+'</p><div data-push-buttons></div><p class="muted">On iPhone or iPad, add this app to your Home Screen and open it there before enabling notifications.</p></article>';
+ const p=api.profile,choice=preferenceDraft??(p.message_email_opt_in?(p.message_push_opt_in?'both':'email'):(p.message_push_opt_in?'push':'in_app'));
+ el.querySelector('[data-preferences]').innerHTML='<form id="notification-preferences"><label>How would you like to receive administrator messages?<select name="notification_choice"><option value="in_app">In-app only — no email or push alerts</option><option value="email">Email</option><option value="push">Push notifications</option><option value="both">Email and push notifications</option></select></label><p>Messages are always available in your inbox. You can change or turn off alerts at any time.</p><button class="primary" '+(busy||loading?'disabled':'')+'>Save notification preferences</button></form>'+(config&&!config.email_ready?'<p class="note">Email preferences can be saved now. Email alerts will start after Crossroads connects its verified sending service.</p>':'');
+ const prefForm=el.querySelector('#notification-preferences');prefForm.elements.notification_choice.value=choice;prefForm.oninput=()=>{preferenceDraft=prefForm.elements.notification_choice.value};
+ prefForm.onsubmit=event=>{event.preventDefault();const selected=prefForm.elements.notification_choice.value;preferenceDraft=selected;void run(async()=>{await api.req('/rest/v1/rpc/cf10_notification_preferences','POST',{email_opt_in:['email','both'].includes(selected),push_opt_in:['push','both'].includes(selected)});preferenceDraft=null;await api.refresh();notice='Notification preferences saved.'})};
+ const actions=el.querySelector('[data-push-buttons]');
+ function button(label,action){const b=document.createElement('button');b.className='primary';b.textContent=label;b.disabled=busy||loading;b.onclick=action;actions.append(b)}
+ if(config&&!config.ready){if(api.profile.approved&&api.profile.role==='admin')button('Set up push notifications',()=>{void run(async()=>{await api.pushRequest('initialize');notice='Push notifications are ready. Each person can enable them on their own device.'})});else actions.textContent='Crossroads is completing push notification setup.';return}
+ if(api.profile.approved&&api.profile.role==='admin'&&config?.ready){const details=document.createElement('details');details.open=emailFormOpen;details.innerHTML='<summary>Connect Crossroads email delivery</summary><p>Use a Resend sending key for a verified crossroadsfellowship.us domain. Replies go to the administrator who sent each message.</p><p><a href="https://resend.com/domains" target="_blank" rel="noopener">Verify the Crossroads sending domain</a> · <a href="https://resend.com/api-keys" target="_blank" rel="noopener">Create a sending key</a></p><form id="email-connection"><label>Crossroads sender email<input name="from_address" type="email" required value="notifications@crossroadsfellowship.us"></label><label>Email service sending key<input name="api_key" type="password" required autocomplete="off"></label><button class="primary" '+(busy?'disabled':'')+'>Connect email delivery</button></form>';details.ontoggle=()=>{emailFormOpen=details.open};details.querySelector('form').onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.target));void run(async()=>{await api.pushRequest('email_config',null,values);notice='Email delivery connected. Use the test email button to confirm delivery.'})};actions.before(details);if(config.email_ready)button('Send a test email to my address',()=>{void run(async()=>{await api.pushRequest('email_test');notice='Test email accepted for your administrator address.'})})}
+ if(!supported()){actions.insertAdjacentText('beforeend','This browser does not support push notifications. Open the installed app or a supported browser.');return}
+ if(!config?.ready)return;
+ if(!api.profile.message_push_opt_in){actions.insertAdjacentHTML('beforeend','<p>Choose Push or Both above and save your preferences to enable device alerts.</p>');return}
+ if(enabled){button('Turn off notifications on this device',()=>{void run(disable)});button('Send a test notification',()=>{void run(async()=>{await api.pushRequest('test',token());notice='Test notification accepted for this device. Check your device’s notification settings if it does not appear.'})})}
+ else if(Notification.permission==='denied')actions.textContent='Notifications are blocked in your browser settings. Allow them there, then refresh your account.';
+ else button('Enable notifications on this device',()=>{
+  // This call must remain inside the direct click handler for Safari/iOS.
+  const permission=Notification.permission==='granted'?Promise.resolve('granted'):Notification.requestPermission();void run(async()=>{
+   if(await permission!=='granted'){notice='Notifications were not enabled. You can try again whenever you are ready.';return}
+   const registration=await navigator.serviceWorker.getRegistration('./')||await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+   await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('The app is still updating. Reload and try enabling notifications again.')),15000))]);
+   let subscription=await registration.pushManager.getSubscription();if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(config.public_key)});
+   const value=subscription.toJSON();try{await api.req('/rest/v1/rpc/cf10_push_register','POST',{endpoint_url:value.endpoint,key_p256dh:value.keys.p256dh,key_auth:value.keys.auth,device_token:token(true)})}catch(error){await subscription.unsubscribe();throw error}
+   notice='Push notifications enabled on this device.';
+  })
+ });
+}
+async function load(){
+ const p=api.profile;if(!root()||!p||busy)return;const ticket=++seq;loading=true;draw();
+ try{
+  const cfg=await api.req('/rest/v1/rpc/cf10_push_config');let active=false;
+  if(supported()&&token()){const registration=await navigator.serviceWorker.getRegistration('./'),subscription=await registration?.pushManager.getSubscription();if(subscription){const state=await api.req('/rest/v1/rpc/cf10_push_state?device_token='+encodeURIComponent(token()));active=state.enabled===true}}
+  if(ticket!==seq||api.profile?.id!==p.id)return;config=cfg;enabled=active;
+ }catch(e){if(ticket===seq)notice=e.message||'Notification settings could not load.'}
+ finally{if(ticket===seq){loading=false;draw()}}
+}
+async function disable(){try{if(token())await api.req('/rest/v1/rpc/cf10_push_disable','POST',{device_token:token()})}finally{if(supported()){const registration=await navigator.serviceWorker.getRegistration('./');await (await registration?.pushManager.getSubscription())?.unsubscribe()}}enabled=false;notice='Push notifications turned off on this device.'}
+async function run(action){if(busy||!api.profile)return;const actor=api.profile.id;busy=true;draw();try{await action()}catch(e){if(api.profile?.id===actor)notice=e.message||'Notifications could not be updated.'}finally{busy=false;if(api.profile?.id===actor){draw();void load()}}}
+function render(){const p=api.profile;if(!p)return;if(owner!==p.id){owner=p.id;config=null;enabled=false;notice='';preferenceDraft=null;emailFormOpen=false}draw();if(!busy)void load()}
+async function beforeSignOut(){if(token()&&supported())await disable()}
+async function dispatch(){try{if(api.profile?.role==='admin')await api.pushRequest('dispatch')}catch{/* Scheduled delivery retries queued notifications. */}}
+return {render,beforeSignOut,dispatch};
+})();

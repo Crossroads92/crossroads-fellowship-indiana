@@ -2,7 +2,7 @@
 window.cfAccount = (() => {
 'use strict';
 const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
-const columns='id,full_name,church_name,ministry_role,phone,role,approved,connect_group_access,sweet_savvy_access', PERIOD=30000, TIMEOUT=12000;
+const columns='id,full_name,church_name,ministry_role,phone,role,approved,connect_group_access,sweet_savvy_access,message_email_opt_in,message_push_opt_in', PERIOD=30000, TIMEOUT=12000;
 let session=null, profile=null, checking=true, busy=false, mode='login', epoch=0, checkedAt=0, pending=null, pendingEpoch=-1, message='', storageWarning='', locallySignedOut=false, storageFailed=false, accessError='';
 const drafts=new Map(), memory=new Map(), root=()=>document.getElementById('account');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,6 +51,12 @@ async function refresh(){
    const finished=await client.auth.updateUser({data:{cf_signup_profile:null}});if(!valid(ticket,id))return null;
    if(finished.error)message='Profile details saved. Registration cleanup will retry on the next check.';
   }
+  const choice=user.user_metadata?.cf_notification_preferences;
+  if(['in_app','email','push','both'].includes(choice)){
+   const preferences=await client.rpc('cf10_notification_preferences',{email_opt_in:['email','both'].includes(choice),push_opt_in:['push','both'].includes(choice)});if(!valid(ticket,id))return null;if(preferences.error)throw preferences.error;
+   row={...row,message_email_opt_in:preferences.data.email_opt_in,message_push_opt_in:preferences.data.push_opt_in};
+   const cleaned=await client.auth.updateUser({data:{cf_notification_preferences:null}});if(!valid(ticket,id))return null;if(cleaned.error)message='Your preferences are saved. Signup cleanup will retry on your next visit.';
+  }
   if(!valid(ticket,id))return null;accessError='';profile=Object.freeze({...row,approved:row.approved===true});checkedAt=Date.now();return profile;
  }catch(error){if(ticket===epoch){profile=null;accessError=error.name==='AbortError'?'Account check timed out. Retry when connected.':(error.message||'Unable to verify account access. Please retry.')}return null}
  finally{if(ticket===epoch){checking=false;emit()}}})();
@@ -60,7 +66,7 @@ async function requireAccess(level='approved'){
  const p=await refresh();if(!p||(level!=='signedIn'&&!p.approved)||(level==='admin'&&p.role!=='admin'))throw Error('Your account does not currently have access.');return p;
 }
 async function req(path,method='GET',body,publicRequest=false){
- const inboxRequest=['/rest/v1/rpc/cf9_message_inbox','/rest/v1/rpc/cf9_message_unread','/rest/v1/rpc/cf9_message_mark_read'].includes(path.split('?')[0]);
+ const inboxRequest=['/rest/v1/rpc/cf9_message_inbox','/rest/v1/rpc/cf10_notification_preferences','/rest/v1/rpc/cf10_push_config','/rest/v1/rpc/cf10_push_register','/rest/v1/rpc/cf10_push_disable','/rest/v1/rpc/cf10_push_state'].includes(path.split('?')[0]);
  const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?')||path.startsWith('/rest/v1/resources?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
  if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.includes('/rpc/cf7_')||path.includes('/rpc/cf8_set_account_access')||path.includes('/rpc/cf8_update_sweet_savvy_meeting')||(!inboxRequest&&path.startsWith('/rest/v1/rpc/cf9_message_'))||path.startsWith('/rest/v1/cf4_events'))?'admin':inboxRequest?'signedIn':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||(!profile.approved&&!inboxRequest)))throw Error('Access must be verified before continuing.');
@@ -71,6 +77,12 @@ async function req(path,method='GET',body,publicRequest=false){
  const data=await response.json().catch(()=>null);if(!isPublic&&!valid(ticket,id))throw Error('Your account changed. Please retry.');
  if(!response.ok){if(!isPublic&&[401,403].includes(response.status)){invalidate();void refresh()}const error=Error(data?.message||data?.msg||'Request failed ('+response.status+').');error.code=data?.code;error.status=response.status;throw error}
  return data;
+}
+async function pushRequest(action,deviceToken,settings){
+ const p=await requireAccess('signedIn'),ticket=epoch;const result=await client.auth.getSession();
+ if(!result.data.session||!valid(ticket,p.id))throw Error('Sign in again to manage notifications.');
+ const response=await timedFetch(base+'/functions/v1/administrator-push',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+result.data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,device_token:deviceToken,...(settings||{})})});
+ const data=await response.json().catch(()=>null);if(!valid(ticket,p.id))throw Error('Your account changed. Please retry.');if(!response.ok)throw Error(data?.error||'Push notification request failed.');return data;
 }
 async function manuscript(action,path,file,expectedUser,mime){
  const p=await requireAccess('approved');if(p.id!==expectedUser)throw Error('Your account changed. Please retry.');
@@ -97,12 +109,13 @@ async function signIn(email,password){
 async function signUp(email,password,values){
  if(!client)throw Error('Account services unavailable.');
  const details=fields(values);if(!details.full_name||!details.church_name||details.phone.length<7||!ministryRoles.includes(details.ministry_role))throw Error('Provide your name, phone number, church, and church role.');
- locallySignedOut=false;const result=await client.auth.signUp({email,password,options:{emailRedirectTo:new URL('./',location.href).href.split('#')[0].split('?')[0],data:{cf_signup_profile:fields(values)}}});
+ locallySignedOut=false;const result=await client.auth.signUp({email,password,options:{emailRedirectTo:new URL('./',location.href).href.split('#')[0].split('?')[0],data:{cf_signup_profile:fields(values),cf_notification_preferences:['in_app','email','push','both'].includes(values.notification_choice)?values.notification_choice:'in_app'}}});
  if(result.error)throw result.error;mode='login';status('Registration submitted. Check your email to confirm, then sign in. Crossroads approval is required for protected features.');
  // Email confirmation commonly returns no session. Never attempt an anonymous profile write.
  if(result.data.session){session=result.data.session;invalidate();await refresh()}
 }
 async function signOut(){
+ try{await window.cfPush?.beforeSignOut()}catch{}
  locallySignedOut=true;accessError='';session=null;checking=false;drafts.clear();invalidate();
  await client.auth.stopAutoRefresh();
  let result;try{result=await client.auth.signOut({scope:'local'})}finally{storage.removeItem('cf-auth-cwpwvintxemnquiemnqw');storage.removeItem('cf-auth-cwpwvintxemnquiemnqw-user')}
@@ -120,7 +133,7 @@ function render(){
  if(checking)el.insertAdjacentHTML('beforeend','<p role="status" aria-live="polite">Checking account access…</p>');
  if(!client){el.insertAdjacentHTML('beforeend','<p role="alert">'+safe(message)+'</p>');return}
  if(!session){
-  el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<p>Church members, deacons, elders, ministry leaders, church staff, pastors, and pastors’ wives are welcome to register.</p>'+profileFields({}):''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form><button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
+  el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<p>Church members, deacons, elders, ministry leaders, church staff, pastors, and pastors’ wives are welcome to register.</p>'+profileFields({})+'<label>Message notifications (optional)<select name="notification_choice"><option value="in_app">In-app only — no email or push alerts</option><option value="email">Email</option><option value="push">Push notifications</option><option value="both">Email and push notifications</option></select></label><p>Messages are always available inside the app. You can change this choice in My Account. Push requires permission on each device after sign-in. Email alerts require Crossroads email delivery to be active.</p>':''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form><button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
   if(authValues)for(const input of el.querySelectorAll('#auth-form input,#auth-form select'))input.value=authValues[input.name]||'';
   el.querySelector('#switch-auth').onclick=()=>{mode=mode==='login'?'register':'login';el.querySelector('#auth-form').reset();status('');render()};
   el.querySelector('#auth-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),currentMode=mode;void run(()=>currentMode==='register'?signUp(f.get('email').trim(),f.get('password'),Object.fromEntries(f)):signIn(f.get('email').trim(),f.get('password')))};
@@ -139,7 +152,7 @@ function render(){
   el.querySelector('#retry-account').onclick=()=>{status('');void refresh()};el.querySelector('#logout').onclick=()=>{void run(signOut)};
   if(fresh()&&profile.approved){el.insertAdjacentHTML('beforeend','<article data-private><h2>Contribute a ministry article</h2><button class="primary" id="article-submissions-link">My article submissions</button></article>');el.querySelector('#article-submissions-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Submissions'}))}
   if(fresh()&&connectEligible(profile))el.insertAdjacentHTML('beforeend','<article data-private><h2>Pastors Connect Groups</h2><p>Your pastor Connect Group access is approved. Open Groups to request membership.</p></article>');
-  if(fresh()){el.insertAdjacentHTML('beforeend','<article data-private><h2>Messages</h2><p>Read messages from Crossroads administrators.</p><button class="primary" id="messages-link">Open messages<span data-message-count></span></button></article>');el.querySelector('#messages-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Messages'}));window.cfMessages?.badge()}
+  if(fresh()){el.insertAdjacentHTML('beforeend','<section id="push-settings" data-private></section>');window.cfPush?.render();el.insertAdjacentHTML('beforeend','<article data-private><h2>Messages</h2><p>Read messages from Crossroads administrators.</p><button class="primary" id="messages-link">Open messages</button></article>');el.querySelector('#messages-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Messages'}))}
   if(fresh()&&profile.ministry_role==="Pastor's Wife"&&!profile.sweet_savvy_access&&profile.role!=='admin')el.insertAdjacentHTML('beforeend','<p class="note">Sweet &amp; Savvy access is available after Crossroads confirms your pastor’s wife eligibility.</p>');
   if(fresh()&&profile.approved&&(profile.sweet_savvy_access||profile.role==='admin')){el.insertAdjacentHTML('beforeend','<article data-private><h2>Sweet &amp; Savvy Connections</h2><p>Regional connections for pastors’ wives.</p><button class="primary" id="sweet-savvy-account-link">Open Sweet &amp; Savvy</button></article>');el.querySelector('#sweet-savvy-account-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))}
   if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
@@ -176,5 +189,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();

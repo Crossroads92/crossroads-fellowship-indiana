@@ -1,0 +1,18 @@
+{
+  "environment": "Local browser with production modules and fixture accounts",
+  "signup_choices": [
+    "in_app",
+    "email",
+    "push",
+    "both"
+  ],
+  "default": "in_app",
+  "saved_both_choice": true,
+  "device_permission_requested_only_by_enable_button": true,
+  "read_controls_absent": true,
+  "read_badges_absent": true,
+  "phone_width": 390,
+  "horizontal_overflow": false,
+  "physical_device_delivery_verified": false,
+  "email_delivery_requires_verified_sending_connection": true
+}
