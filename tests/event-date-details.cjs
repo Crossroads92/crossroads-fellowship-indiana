@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const window={cfAccount:{},addEventListener(){}};const document={getElementById(){return null}};
+let source=fs.readFileSync('events.js','utf8').replace('return {render,renderAdmin};','return {render,renderAdmin,formDate,toInstant,eventWhen,eventWebsite,inputDates};');
+vm.runInNewContext(source,{window,document,Intl,Date,URL,console});const e=window.cfEvents;
+for(const [day,expected] of [['02/16/2027','2027-02-16T05:00:00.000Z'],['10/25/2027','2027-10-25T04:00:00.000Z']]){const local=e.formDate({time_tba:true,start_date:day,start_time:''},'start');assert.equal(e.toInstant(local,'Start',true),expected)}
+const row={time_tba:true,starts_at:'2027-10-25T04:00:00Z',ends_at:'2027-10-28T03:59:00Z'};assert.equal(e.eventWhen(row),'Oct 25, 2027 – Oct 27, 2027 · Time to be announced');assert.equal(e.inputDates(row).end_date,'10/27/2027');
+assert.equal(e.eventWebsite('https://www.calledoutconference.one'),'https://www.calledoutconference.one/');for(const url of ['javascript:alert(1)','http://example.com','https://user:pass@example.com'])assert.throws(()=>e.eventWebsite(url));
+console.log('PASS: date-only Indiana winter/summer conversion, multi-day range, admin date round trip, HTTPS website validation.');
+
+(async()=>{const {createEventsDatabase,insert,IDS}=require('./events-fixture.cjs');const f=await createEventsDatabase();try{const e=await insert(f,IDS.admin,{time_tba:true,event_url:'https://www.calledoutconference.one/',status:'published',starts_at:'2027-10-29T04:00:00Z'});assert.equal(e.time_tba,true);const change=await f.as(IDS.member,'UPDATE cf4_events SET time_tba=false,event_url=$1 WHERE id=$2 RETURNING *',['https://example.org',e.id]);assert.equal(change.rows.length,0);await assert.rejects(insert(f,IDS.member,{time_tba:true,event_url:'https://example.org'}));console.log('PASS: new date and website fields remain restricted to approved administrators.')}finally{await f.db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

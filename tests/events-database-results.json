@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-12-01T19:14:42.896Z",
+  "runAt": "2026-12-06T17:50:58.402Z",
   "environment": "Isolated PostgreSQL/PGlite 0.6.1; no live writes",
   "results": [
     {

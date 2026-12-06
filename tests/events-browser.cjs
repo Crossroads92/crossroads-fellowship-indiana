@@ -30,7 +30,7 @@ async function start(id=null,options={}){
      return send(rows);
     }
     assert.equal(req.headers().prefer,'return=representation');
-    assert.ok(Object.keys(body).every(k=>['id','title','description','starts_at','ends_at','location','reservation_url','status'].includes(k)));
+    assert.ok(Object.keys(body).every(k=>['id','title','description','starts_at','ends_at','location','reservation_url','time_tba','event_url','status'].includes(k)));
     if(method==='POST'){const row=await insert(f,actor,body);if(state.uncertainOnce){state.uncertainOnce=false;return send({message:'Simulated uncertain network response.'},503)}return send([row],201)}
     if(method==='PATCH'){
      const names=Object.keys(body),id=(url.searchParams.get('id')||'').replace('eq.',''),revision=Number((url.searchParams.get('revision')||'').replace('eq.',''));
