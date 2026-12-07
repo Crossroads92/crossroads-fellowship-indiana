@@ -76,7 +76,7 @@ async function requireAccess(level='approved'){
 async function req(path,method='GET',body,publicRequest=false){
  const inboxRequest=['/rest/v1/rpc/cf9_message_inbox','/rest/v1/rpc/cf10_notification_preferences','/rest/v1/rpc/cf10_push_config','/rest/v1/rpc/cf10_push_register','/rest/v1/rpc/cf10_push_disable','/rest/v1/rpc/cf10_push_state'].includes(path.split('?')[0]);
  const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?')||path.startsWith('/rest/v1/resources?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
- if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.includes('/rpc/cf7_')||path.includes('/rpc/cf8_set_account_access')||path.includes('/rpc/cf8_update_sweet_savvy_meeting')||(!inboxRequest&&path.startsWith('/rest/v1/rpc/cf9_message_'))||path.startsWith('/rest/v1/cf4_events'))?'admin':inboxRequest?'signedIn':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
+ if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.includes('/rpc/cf7_')||path.includes('/rpc/cf23_')||path.includes('/rpc/cf8_set_account_access')||path.includes('/rpc/cf8_update_sweet_savvy_meeting')||(!inboxRequest&&path.startsWith('/rest/v1/rpc/cf9_message_'))||path.startsWith('/rest/v1/cf4_events'))?'admin':inboxRequest?'signedIn':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||(!profile.approved&&!inboxRequest)))throw Error('Access must be verified before continuing.');
  const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
  if((path.startsWith('/rest/v1/cf4_events')||path.startsWith('/rest/v1/resource_submissions'))&&method!=='GET')headers.Prefer='return=representation';
@@ -194,29 +194,14 @@ function render(){
   if(fresh()&&profile.approved&&(profile.sweet_savvy_access||profile.role==='admin')){el.insertAdjacentHTML('beforeend','<article data-private><h2>Sweet &amp; Savvy Connections</h2><p>Regional connections for pastors’ wives.</p><button class="primary" id="sweet-savvy-account-link">Open Sweet &amp; Savvy</button></article>');el.querySelector('#sweet-savvy-account-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))}
   if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
   if(fresh()&&profile.approved&&profile.role==='admin'){
-   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button type="button" class="primary" id="article-review-link">Review article submissions</button> <button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="users" ${busy?'disabled':''}>Load accounts</button><div id="accounts-list"></div></article>`);
+   el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><button type="button" class="primary" id="article-review-link">Review article submissions</button> <button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="users" ${busy?'disabled':''}>Manage accounts</button></article>`);
    el.querySelector('#article-review-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'ReviewSubmissions'}));
    el.querySelector('#events-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'EventsAdmin'}));
-   el.querySelector('#users').onclick=()=>{void loadUsers()};
+   el.querySelector('#users').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'AccountsAdmin'}));
   }
  }
  el.insertAdjacentHTML('beforeend','<p id="account-status" role="status" aria-live="polite">'+safe([message,accessError].filter(Boolean).join(' '))+'</p>');
  if(name){const input=el.querySelector(`[name="${name}"]`);if(input){input.focus();if(typeof start==='number'&&['text','search','url','tel','password'].includes(input.type))input.setSelectionRange(start,end)}}
-}
-async function loadUsers(){
- if(busy)return;busy=true;setButtons();
- try{
-  await requireAccess('admin');const ticket=epoch;
-  const rows=await req('/rest/v1/rpc/cf7_admin_accounts'),list=document.getElementById('accounts-list');
-  if(!list||ticket!==epoch||profile?.role!=='admin')return;list.replaceChildren();const help=document.createElement('p');help.textContent='Approve general access for church members and leaders. Grant pastor Connect Group eligibility and pastor’s wife Sweet & Savvy eligibility separately, after confirming the appropriate category. Showing up to 200 accounts.';list.append(help);
-  for(const p of rows){const item=document.createElement('article');item.innerHTML=`<strong>${safe(p.full_name||'Unnamed account')}</strong><p>${safe(p.church_name)} · ${safe(p.ministry_role)}</p><p>${safe(p.email)}<br>${safe(p.phone)}</p><p>${p.approved?'Approved':'Pending'} · ${safe(p.role)} · Connect Groups: ${connectEligible(p)?'Eligible':'Not eligible'} · Sweet &amp; Savvy: ${p.approved&&p.sweet_savvy_access?'Eligible':'Not eligible'}</p>`;
-   const churchRoleForm=document.createElement('form');churchRoleForm.innerHTML=`${roleSelect(p.ministry_role)}<p class="muted">A church role describes this person's ministry position. Changing it does not grant group access. Moving to a non-pastor role removes Connect Group eligibility; moving away from Pastor's Wife removes Sweet &amp; Savvy eligibility.</p><button class="primary">Save church role</button>`;
-   churchRoleForm.onsubmit=e=>{e.preventDefault();const next=new FormData(churchRoleForm).get('ministry_role');if(!confirm('Change church role for '+(p.full_name||p.id)+' to '+next+'?'))return;void run(async()=>{await req('/rest/v1/rpc/cf7_set_church_role','POST',{target_user:p.id,new_ministry_role:next,expected_ministry_role:p.ministry_role});status('Church role updated. Load accounts to review.')})};item.append(churchRoleForm);
-   if(p.id!==profile.id){const form=document.createElement('form');form.innerHTML=`<label>Account access role<select name="role">${[['member','Registered user'],['facilitator','Connect Group facilitator'],['admin','Administrator']].map(([r,label])=>`<option value="${r}" ${r===p.role?'selected':''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" name="approved" ${p.approved?'checked':''}> Approved for general account access</label><label><input type="checkbox" name="connect_group_access" ${p.connect_group_access?'checked':''}> Pastor eligible for Connect Groups</label><label><input type="checkbox" name="sweet_savvy_access" ${p.sweet_savvy_access?'checked':''}> Verified pastor’s wife — Sweet &amp; Savvy access</label><button class="primary">Save access</button>`;
-    form.onsubmit=e=>{e.preventDefault();const f=new FormData(form);if(!confirm('Change access for '+(p.full_name||p.id)+'?'))return;void run(async()=>{await req('/rest/v1/rpc/cf8_set_account_access','POST',{target_user:p.id,new_role:f.get('role'),new_approved:f.has('approved'),new_connect_access:f.has('connect_group_access'),new_sweet_savvy_access:f.has('sweet_savvy_access')});status('Access updated. Load accounts to review.')})};item.append(form)
-   }list.append(item)
-  }
- }catch(error){status(error.message)}finally{busy=false;root()?.querySelectorAll('button').forEach(b=>b.disabled=false);const save=root()?.querySelector('#profile-form button');if(save)save.textContent='Save profile'}
 }
 if(client)client.auth.onAuthStateChange((event,next)=>{
  // Synchronous callback: defer Auth calls to avoid its session lock.
@@ -238,5 +223,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,churchRoleField:roleSelect,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();
