@@ -4,7 +4,8 @@ window.cfLibrary=(()=>{
 const api=window.cfAccount,safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const root=()=>document.getElementById('resource-library');let remote=[],loading=false,message='',query='',category='',ticket=0,saved=()=>[],toggle=()=>{};
 let reader=null,readerURL=null,readerTicket=0,readerCleanup=null;
-const originals=()=>[['Healthy Church Pathway','Church Growth & Health','pathway-booklet.pdf'],['Church Budget Health Worksheet','Church Administration','Budget'],...window.cfPublications.papers].map(p=>({title:p[0],category:p[1],local:p[2],summary:p[3]||'',code:p[4]||''}));
+const podcast={title:'Heartland Pastors Podcast',category:'Heartland Pastors Podcast',summary:'Conversations with Jon Beight and Will Hatfield, with practical ministry help and biblical encouragement.',links:[['Listen on Spotify','https://open.spotify.com/show/6BYqTkgXVW6X2cI5tHwE8U'],['Listen on Apple Podcasts','https://podcasts.apple.com/us/podcast/heartland-pastors/id6809927926'],['Watch on YouTube','https://www.youtube.com/channel/UCZzLCT6NFsQ2lcEtzWClwvA']]};
+const originals=()=>[['Healthy Church Pathway','Church Growth & Health','pathway-booklet.pdf'],['Church Budget Health Worksheet','Church Administration','Budget'],...window.cfPublications.papers].map(p=>({title:p[0],category:p[1],local:p[2],summary:p[3]||'',code:p[4]||''})).concat(podcast);
 const categories=[
  ['Church Administration','Administration','<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 9h6M9 13h6M9 17h4"/>'],
  ['Church Growth & Health','Church Health','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],
@@ -12,10 +13,11 @@ const categories=[
  ['Discipleship','Discipleship','<circle cx="8" cy="7" r="3"/><circle cx="18" cy="9" r="2"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 15a4 4 0 0 1 6 4v2"/>'],
  ['Leadership','Leadership','<path d="M6 22V3m0 1h13l-3 5 3 5H6"/>'],
  ['Church Multiplication & Cooperation','Multiplication','<circle cx="12" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="20" r="2"/><path d="M12 6v5M4 18v-7h16v7M12 11v9m-3-3 3 3 3-3"/>'],
+ ['Heartland Pastors Podcast','Heartland Pastors','<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/>'],
  ['Evangelism','Evangelism','<path d="m3 10 15-6v16L3 14Zm3 5 2 6h4l-2-5M21 9v6"/>']
 ];
 const icon=paths=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
-function card(i){return `<article class="resource-card"><small>${safe(i.category)}</small><h3>${safe(i.title)}</h3>${i.author_name?`<p>By ${safe(i.author_name)}${i.author_church?' · '+safe(i.author_church):''}</p>`:''}<p>${safe(i.summary)}</p>${i.local==='Budget'?'<button class="primary" data-go="Budget">Open worksheet</button>':i.local?`<button class="primary" data-read-local="${safe(i.local)}" aria-label="Read ${safe(i.title)} (PDF)">Read PDF</button>`:`<button class="primary" data-read="${safe(i.id)}">Read article</button> <button class="back" data-document="${safe(i.id)}">${i.document_mime==='application/pdf'?'Download PDF':'Download Word'}</button>`}<button class="back" data-bookmark="${safe(i.title)}">${saved().includes(i.title)?'★ Saved':'☆ Bookmark'}</button></article>`}
+function card(i){return `<article class="resource-card"><small>${safe(i.category)}</small><h3>${safe(i.title)}</h3>${i.author_name?`<p>By ${safe(i.author_name)}${i.author_church?' · '+safe(i.author_church):''}</p>`:''}<p>${safe(i.summary)}</p>${i.links?`<div class="podcast-links">${i.links.map(([label,url])=>`<a class="primary" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)}</a>`).join('')}</div>`:i.local==='Budget'?'<button class="primary" data-go="Budget">Open worksheet</button>':i.local?`<button class="primary" data-read-local="${safe(i.local)}" aria-label="Read ${safe(i.title)} (PDF)">Read PDF</button>`:`<button class="primary" data-read="${safe(i.id)}">Read article</button> <button class="back" data-document="${safe(i.id)}">${i.document_mime==='application/pdf'?'Download PDF':'Download Word'}</button>`}<button class="back" data-bookmark="${safe(i.title)}">${saved().includes(i.title)?'★ Saved':'☆ Bookmark'}</button></article>`}
 function draw(){const el=root();if(!el||reader?.isConnected)return;const focus=el.contains(document.activeElement)?document.activeElement:null,name=focus?.id,start=focus?.selectionStart,end=focus?.selectionEnd;
  const items=[...remote,...originals()],cats=[...categories,...[...new Set(items.map(i=>i.category))].filter(c=>!categories.some(row=>row[0]===c)).sort().map(c=>[c,c,categories[2][2]])];
  const q=query.trim().toLowerCase(),browsing=!!category||!!q,found=items.filter(i=>(!category||i.category===category)&&[i.title,i.category,i.summary,i.author_name,i.author_church,i.code].join(' ').toLowerCase().includes(q));
@@ -49,8 +51,8 @@ async function readArticle(row){
   size.onchange=()=>{content.style.setProperty('--reader-font-size',size.value+'px')};sizeLabel.append(size);actions.append(sizeLabel);
 
   if(mime==='application/pdf'){
-   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b16-podcast1');if(token!==readerTicket||!dialog.isConnected)return;
-   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b16-podcast1',document.baseURI).href;
+   const pdfjs=await import('./vendor/pdf.min.mjs?v=4.0-a2-b17-podcast-resource1');if(token!==readerTicket||!dialog.isConnected)return;
+   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs?v=4.0-a2-b17-podcast-resource1',document.baseURI).href;
    const loadingTask=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true});let renderTask=null,documentPDF=null;
    readerCleanup=()=>{renderTask?.cancel();void loadingTask.destroy()};
    documentPDF=await loadingTask.promise;if(token!==readerTicket||!dialog.isConnected)return;
