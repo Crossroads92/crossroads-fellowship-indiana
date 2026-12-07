@@ -9,9 +9,9 @@ BEGIN
  IF actor.id IS NULL OR NOT actor.approved OR actor.role<>'admin' THEN
   RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501';
  END IF;
- IF value IS NULL OR value NOT IN ('Pastor','Lead / Senior Pastor','Associate / Assistant Pastor',
+ IF value IS NULL OR (value NOT IN ('Pastor','Lead / Senior Pastor','Associate / Assistant Pastor',
   'Youth / Next Generation Pastor','Other Pastor','Deacon','Elder','Ministry Leader','Church Staff',
-  'Church Member','Pastor''s Wife','Other') THEN
+  'Church Member','Pastor''s Wife','Other') AND value IS DISTINCT FROM expected_ministry_role) THEN
   RAISE EXCEPTION 'Choose a valid church role' USING ERRCODE='22023';
  END IF;
  SELECT * INTO target FROM public.profiles WHERE id=target_user FOR UPDATE;
