@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createSweetSavvyDatabase,IDS:I}=require('./sweet-savvy-fixture.cjs');
+(async()=>{const f=await createSweetSavvyDatabase();try{
+ await f.db.exec(fs.readFileSync(path.join(__dirname,'../database/BUILD22-CHURCH-ROLE.sql'),'utf8'));
+ const change=(actor,target,next,expected)=>f.as(actor,'select public.cf7_set_church_role($1,$2,$3)',[target,next,expected]);
+ for(const actor of [null,I.member,I.pending,I.fac])await assert.rejects(change(actor,f.LAY,'Deacon','Church Member'));
+ await assert.rejects(change(I.admin,f.LAY,'admin','Church Member'));
+ await assert.rejects(change(I.admin,f.LAY,'Deacon','Wrong old role'));
+ await change(I.admin,f.LAY,'Deacon','Church Member');
+ let row=(await f.db.query('select * from profiles where id=$1',[f.LAY])).rows[0];assert.equal(row.ministry_role,'Deacon');assert.equal(row.role,'member');assert.equal(row.approved,true);
+ assert.equal(row.connect_group_access,false);assert.equal(row.sweet_savvy_access,false);
+ const audit=(await f.db.query("select * from cf3_private.cf3_audit where kind='profiles:church_role_update' and target_id=$1",[f.LAY])).rows;assert.equal(audit.length,1);assert.equal(audit[0].actor_id,I.admin);
+ await change(I.admin,f.OTHER_WIFE,'Church Member',"Pastor's Wife");
+ row=(await f.db.query('select * from profiles where id=$1',[f.OTHER_WIFE])).rows[0];assert.equal(row.sweet_savvy_access,false);
+ await f.db.query('update profiles set connect_group_access=true where id=$1',[I.member]);
+ await change(I.admin,I.member,'Elder','Pastor');
+ row=(await f.db.query('select * from profiles where id=$1',[I.member])).rows[0];assert.equal(row.connect_group_access,false);
+ await change(I.admin,f.PENDING_WIFE,'Pastor',"Pastor's Wife");
+ row=(await f.db.query('select * from profiles where id=$1',[f.PENDING_WIFE])).rows[0];assert.equal(row.approved,false);assert.equal(row.connect_group_access,false);assert.equal(row.sweet_savvy_access,false);
+ await change(I.admin,I.admin,'Lead / Senior Pastor','Pastor');assert.equal((await f.db.query('select role from profiles where id=$1',[I.admin])).rows[0].role,'admin');
+ console.log('PASS administrator-only church role correction, stale/invalid rejection, audit records, own-role metadata edit, unchanged account permissions, no automatic group grants, and incompatible group access removal.');
+ }finally{await f.db.close()}})().catch(e=>{console.error(e);process.exitCode=1});
