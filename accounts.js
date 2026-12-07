@@ -46,7 +46,8 @@ function draw(){
  if(busy)el.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);
  if(name){const input=el.querySelector('[name="'+name+'"]');if(input){input.focus();if(typeof start==='number'&&input.setSelectionRange&&['search','text'].includes(input.type))input.setSelectionRange(start,start)}}
 }
-async function load(){
+async function load(preserveNotice=false){
+ if(!preserveNotice)notice='';
  if(!admin()){draw();return}const id=api.profile.id;if(owner!==id)reset(id);const ticket=++seq;loading=true;draw();
  const params=new URLSearchParams({search_text:query,church_role:role,approval,sort_order:sort,page_number:String(page)});
  try{const result=await api.req('/rest/v1/rpc/cf23_admin_accounts?'+params);if(ticket!==seq||!admin()||api.profile.id!==id)return;rows=result.accounts;roles=result.church_roles;total=result.total;page=result.page;loaded=true}
@@ -57,7 +58,7 @@ async function perform(action,target,success){
  if(busy||!admin())return;const id=api.profile.id;busy=true;notice='Saving…';draw();
  try{await action();if(!admin()||api.profile.id!==id)return;drafts.delete(target);notice=success}
  catch(e){if(api.profile?.id===id)notice=e.message||'Could not save. Refresh accounts before retrying.'}
- finally{busy=false;if(root()&&admin()&&api.profile.id===id)await load();else draw()}
+ finally{busy=false;if(root()&&admin()&&api.profile.id===id)await load(true);else draw()}
 }
 function render(){if(api.profile&&api.profile.id!==owner)reset(api.profile.id);draw();if(admin())void load()}
 window.addEventListener('cf:access',()=>{++seq;loading=false;if((api.profile&&api.profile.id!==owner)||(!api.signedIn&&!api.checking)||(api.profile&&!admin()))reset(api.profile?.id||null);if(root()){draw();if(admin()&&!busy)void load()}});
