@@ -1,8 +1,8 @@
 /* Cache only the static app shell. Auth and REST responses are never intercepted. */
-const CACHE='cf-40-beta1-build26';
+const CACHE='cf-40-beta1-build26-a1';
 const assets=['./','index.html','app.js','accounts.js','prayer.js','approvals.js','health.js','share.js','account.js','groups.js','push.js','messages.js','sweet-savvy.js','facilitator.js','events.js','publications.js','submissions.js','library.js','vendor/pdf.min.mjs','vendor/pdf.worker.min.mjs','vendor/mammoth-1.13.0.min.js','vendor/dompurify-3.5.1.min.js','directory.js','vendor/supabase-2.120.0.js','heartland-pastors-logo.png','crossroads-app-qr.png','horizontal.png','vertical.png','pathway.png','icon.png','manifest.json','pathway-booklet.pdf'];
 assets.push(...Array.from({length:15},(_,i)=>'cf-'+String(i+1).padStart(3,'0')+'.pdf'));
-assets.push(...assets.filter(asset=>(asset.endsWith('.js')||asset.endsWith('.mjs'))).map(asset=>asset+'?v=4.0-beta1-b26'));
+assets.push(...assets.filter(asset=>(asset.endsWith('.js')||asset.endsWith('.mjs'))).map(asset=>asset+'?v=4.0-beta1-b26-a1'));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('cf-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
