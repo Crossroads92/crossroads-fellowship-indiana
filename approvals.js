@@ -7,8 +7,8 @@ const allowed=()=>api.profile?.approved&&api.profile.role==='admin';
 const types={account:'Accounts',connect:'Connect memberships',sweet:'Sweet & Savvy memberships',article:'Articles',prayer:'Prayer requests'};
 const nav=p=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:p}));
 const key=r=>[r.kind,r.id,r.group_id||''].join(':');
-let owner=null,rows=[],filter='all',search='',notice='',failures=[],drafts=new Map(),loading=false,busy=false,seq=0,preview=null;
-function clear(){rows=[];drafts.clear();failures=[];preview=null;notice='';filter='all';search=''}
+let owner=null,rows=[],filter='all',search='',notice='',failures=[],drafts=new Map(),loading=false,loadError=false,busy=false,seq=0,preview=null;
+function clear(){loadError=false;rows=[];drafts.clear();failures=[];preview=null;notice='';filter='all';search=''}
 function filtered(){const q=search.toLowerCase().trim();return rows.filter(r=>(filter==='all'||r.kind===filter)&&(!q||[r.person,r.church,r.detail,r.label].join(' ').toLowerCase().includes(q)))}
 function draw(){
  const el=root();if(!el)return;
@@ -26,7 +26,7 @@ function draw(){
   const panel=document.createElement('section');panel.className='approval-preview';panel.innerHTML='<h2>Review bulk approval</h2><p>Approve these '+preview.length+' items? New requests arriving later are not included. Changed or ineligible items will stay pending.</p><ul>'+preview.map(r=>'<li>'+safe(r.label)+' — '+safe(r.person)+' — '+safe(r.detail)+'</li>').join('')+'</ul><p>Articles will be approved but not published. Prayer requests will be shared fellowship-wide. Account access roles and group eligibility stay unchanged.</p><button class="primary" data-approval-confirm>Confirm '+preview.length+' approvals</button> <button data-approval-cancel>Cancel</button>';el.append(panel);
   panel.querySelector('[data-approval-confirm]').onclick=()=>{const snapshot=preview;preview=null;void approve(snapshot)};panel.querySelector('[data-approval-cancel]').onclick=()=>{preview=null;draw()};
  }
- if(!loading){
+ if(!loading&&!loadError){
   el.insertAdjacentHTML('beforeend','<p>'+visible.length+' pending item'+(visible.length===1?'':'s')+(visible.length!==rows.length?' matching your filters':'')+'. '+(visible.length-eligible.length?'Some need eligibility or account review first.':'')+'</p>');
   if(!visible.length)el.insertAdjacentHTML('beforeend','<p>'+ (rows.length?'No pending approvals match these filters.':'You’re caught up. No approvals are waiting.')+'</p>');
   for(const r of visible){const card=document.createElement('article');card.className='approval-card';card.innerHTML='<small>'+safe(r.label)+' · '+safe(new Date(r.requested_at).toLocaleDateString())+'</small><h2>'+safe(r.detail||r.person)+'</h2><p>'+safe(r.person)+(r.church?' / '+safe(r.church):'')+'</p>'+(r.kind==='account'?'<p>'+safe(r.extra.email)+'</p>':'')+(r.blocked?'<p class="note">'+safe(r.blocked)+'</p>':'');
@@ -41,7 +41,7 @@ function draw(){
  const restore=wasSearch?el.querySelector('[name=approval_search]'):focusKey?[...el.querySelectorAll('[data-feedback]')].find(x=>x.getAttribute('data-feedback')===focusKey):null;
  if(restore){restore.focus();if(typeof caret==='number'&&restore.setSelectionRange)restore.setSelectionRange(caret,caret)}
 }
-async function load(){if(!allowed()){draw();return}const id=api.profile.id;if(owner!==id){clear();owner=id}const ticket=++seq;loading=true;draw();try{const result=await api.req('/rest/v1/rpc/cf25_approval_queue');if(ticket===seq&&allowed()&&api.profile.id===id){rows=result.items;for(const k of drafts.keys())if(!rows.some(r=>key(r)===k))drafts.delete(k)}}catch(e){if(ticket===seq){rows=[];notice=e.message||'Unable to load approvals.'}}finally{if(ticket===seq){loading=false;draw()}}}
+async function load(){if(!allowed()){draw();return}const id=api.profile.id;if(owner!==id){clear();owner=id}const ticket=++seq;loading=true;loadError=false;draw();try{const result=await api.req('/rest/v1/rpc/cf25_approval_queue');if(ticket===seq&&allowed()&&api.profile.id===id){rows=result.items;for(const k of drafts.keys())if(!rows.some(r=>key(r)===k))drafts.delete(k)}}catch(e){if(ticket===seq){loadError=true;rows=[];notice=e.message||'Unable to load approvals.'}}finally{if(ticket===seq){loading=false;draw()}}}
 async function approve(snapshot){
  if(busy||!allowed()||!snapshot?.length)return;const id=api.profile.id;busy=true;failures=[];notice='Approving…';draw();let count=0;
  try{for(let i=0;i<snapshot.length;i+=50){if(!allowed()||api.profile.id!==id)break;const batch=snapshot.slice(i,i+50);const result=await api.req('/rest/v1/rpc/cf25_approve','POST',{items:batch.map(r=>({kind:r.kind,id:r.id,group_id:r.group_id,token:r.token,extra:r.extra,feedback:r.feedback}))});if(!allowed()||api.profile.id!==id)return;count+=result.approved;for(const r of result.results)if(!r.ok){const original=batch.find(x=>key(x)===key(r));failures.push({name:[original?.person,original?.detail].filter(Boolean).join(' — ')||r.kind,error:r.error})}}
