@@ -27,6 +27,12 @@ function roleChangeWarning(person,roles,subject='your'){
  return lost.length?`Changing these roles will remove ${subject} access to ${lost.join(' and ')}, including groups already joined there.`:'';
 }
 const roleSelect=(value,collapsed=true,open=false)=>{const chosen=selectedRoles(value),id='ministry-roles-'+(++roleEditorId);return `<div class="ministry-picker">${collapsed?`<p class="muted" data-role-summary>Ministry roles: ${safe(chosen.join(', ')||'Not selected')}</p><button type="button" class="back" data-ministry-toggle aria-expanded="${open}" aria-controls="${id}">${open?'Close ministry roles':'Edit ministry roles'}</button>`:''}<fieldset id="${id}" class="ministry-role-options" ${collapsed&&!open?'hidden':''}><legend>Ministry roles</legend><p>Select all that apply.</p>${[...ministryRoles,...(chosen.includes('Pastor')?['Pastor']:[])].map((role,i)=>`<label><input type="checkbox" name="ministry_choice_${i}" value="${safe(role)}" ${chosen.includes(role)?'checked':''}> ${safe(role)}${role==='Pastor'?' (existing classification — please choose a specific role)':''}</label>`).join('')}</fieldset><p class="note" data-role-warning role="status" hidden></p></div>`};
+function closeRoleEditor(key=session?.user?.id){
+ roleEditorState.delete(key);
+ const form=root()?.querySelector('#profile-form');if(form?.dataset.user!==key)return;
+ const fieldset=form.querySelector('.ministry-role-options'),button=form.querySelector('[data-ministry-toggle]');
+ if(fieldset)fieldset.hidden=true;if(button){button.setAttribute('aria-expanded','false');button.textContent='Edit ministry roles'}
+}
 function bindRoleEditors(form,key,person){
  const button=form.querySelector('[data-ministry-toggle]'),fieldset=form.querySelector('.ministry-role-options');
  if(button)button.onclick=()=>{fieldset.hidden=!fieldset.hidden;button.setAttribute('aria-expanded',String(!fieldset.hidden));button.textContent=fieldset.hidden?'Edit ministry roles':'Close ministry roles';if(fieldset.hidden)roleEditorState.delete(key);else roleEditorState.add(key)};
@@ -196,10 +202,11 @@ function render(){
    el.insertAdjacentHTML('beforeend',`<article><h2>${safe(profile.full_name||session.user.email||'Your profile')}</h2><p>${profile.approved?'Active account':profile.account_suspended?'Account suspended — contact Crossroads':'Confirm your email to activate your account'}</p><form id="profile-form" data-user="${safe(profile.id)}"><p>Email: ${safe(session.user.email)}</p>${profile.ministry_roles?.includes('Pastor')?'<p class="note">Please update your profile with your specific pastoral role. Your existing Pastor classification is preserved until you update it.</p>':''}${profileFields(values,true,roleEditorState.has(profile.id))}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Saving…':'Save profile'}</button></form></article>`);
    bindRoleEditors(el.querySelector('#profile-form'),profile.id,profile);
    el.querySelector('#profile-form').onsubmit=e=>{e.preventDefault();const values=fields(Object.fromEntries(new FormData(e.target)));void run(async()=>{
-    const p=await requireAccess('signedIn'),ticket=epoch,warning=roleChangeWarning(p,values.ministry_roles);if(warning&&!confirm(warning+' Save these roles?')){status('Role change cancelled. Your saved roles are unchanged.');return}
+    const p=await requireAccess('signedIn'),warning=roleChangeWarning(p,values.ministry_roles);if(warning&&!confirm(warning+' Save these roles?')){status('Role change cancelled. Your saved roles are unchanged.');return}
     const result=await client.from('profiles').update(values).eq('id',p.id).select(columns).single();
-    if(!valid(ticket,p.id))throw Error('Your session changed. Please retry.');if(result.error)throw result.error;
-    drafts.delete(p.id);roleEditorState.delete(p.id);await refresh();status('Profile saved.');
+    if(session?.user?.id!==p.id)throw Error('Your account changed. Please retry.');if(result.error)throw result.error;
+    drafts.delete(p.id);closeRoleEditor(p.id);await refresh();
+    if(session?.user?.id!==p.id)throw Error('Your account changed. Please retry.');closeRoleEditor(p.id);status('Profile saved.');
    })};
   }else if(!checking)el.insertAdjacentHTML('beforeend','<p class="note">Private features are hidden until access can be verified.</p>');
   el.insertAdjacentHTML('beforeend',`<button class="back" id="retry-account" ${busy||checking?'disabled':''}>Refresh account access</button> <button class="back" id="logout" ${busy?'disabled':''}>Sign out</button>`);
@@ -245,5 +252,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,churchRoleField:roleSelect,formRoles,bindRoleEditors,roleChangeWarning,roleEditorIsOpen:id=>roleEditorState.has(id),closeRoleEditor:(id=session?.user?.id)=>roleEditorState.delete(id),pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,churchRoleField:roleSelect,formRoles,bindRoleEditors,roleChangeWarning,roleEditorIsOpen:id=>roleEditorState.has(id),closeRoleEditor,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();
