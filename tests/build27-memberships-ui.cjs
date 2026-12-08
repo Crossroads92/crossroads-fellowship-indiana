@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');const {parseHTML}=require(process.env.LINKEDOM_MODULE||'linkedom');
+const {window:dom,document}=parseHTML('<html><body><section id="membership-approvals"></section></body></html>');
+let profile={id:'leader',role:'member',approved:true},calls=[],handlers={},fail=false;
+const group={kind:'sweet',id:'group-1',name:'Example Region'},request={kind:'sweet',group_id:'group-1',user_id:'requester',full_name:'Example member',church_name:'Example Church',ministry_roles:["Pastor's Wife"],revision:1,request_version:'cycle-1'};
+const api={get profile(){return profile},req:async(path,method,body)=>{calls.push({path,method,body});if(fail)throw Error('Refresh required');return method==='POST'?{ok:true}:{groups:[group],requests:[request],leaders:[],people:[]}}};
+class FormData{constructor(form){this.form=form}get(k){return this.form.querySelector('[name='+k+']')?.value}}
+const window={cfAccount:api,addEventListener:(n,f)=>handlers[n]=f,dispatchEvent(){}};vm.runInNewContext(fs.readFileSync('memberships.js','utf8'),{window,document,FormData,CustomEvent:dom.CustomEvent});const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{window.cfMemberships.render();await tick();assert.match(document.body.textContent,/Example member/);assert.equal(document.querySelector('details'),null);assert.equal(calls[0].method,undefined);
+let form=document.querySelector('form');form.querySelector('textarea').value='Welcome';form.onsubmit({preventDefault(){},submitter:form.querySelector('[value=approved]')});await tick();await tick();const post=calls.find(c=>c.method==='POST');assert.equal(post.path,'/rest/v1/rpc/cf27_review_request');assert.equal(post.body.uid,'requester');assert.equal(post.body.request_version,'cycle-1');assert.equal(post.body.feedback,'Welcome');assert.match(document.body.textContent,/Membership review saved/);
+profile={...profile,role:'admin'};handlers['cf:access']();await tick();assert.ok(document.querySelector('details'));assert.match(document.body.textContent,/No leader is assigned/);
+fail=true;window.cfMemberships.render();await tick();assert.match(document.body.textContent,/Refresh required/);assert.equal(document.querySelector('form'),null);
+profile=null;handlers['cf:access']();assert.ok(!document.body.textContent.includes('Example member'));assert.equal(document.querySelector('form'),null);console.log('PASS group approvals UI: leader-only review screen, exact request version and feedback, admin-only assignments, safe refresh reads, errors and account-loss clearing.');
+})().catch(e=>{console.error(e);process.exit(1)});

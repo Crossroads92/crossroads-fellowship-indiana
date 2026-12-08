@@ -5,7 +5,7 @@ const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const programLinks=()=>{const p=api.profile;return p?.approved&&(p.sweet_savvy_access||p.role==='admin')?'<h1>Groups</h1><article class="sweet-savvy-entry" data-private><h2>Sweet &amp; Savvy Connections</h2><p>Friendship, prayer, and encouragement for pastors’ wives.</p><button class="primary" data-sweet-savvy>Open Sweet &amp; Savvy</button></article>':'<h1>Groups</h1>'};
 let mine=false,generation=0,queued=false,working=false;
 async function render(){
- const el=root();if(!el)return;el.onclick=event=>{if(event.target.closest('[data-sweet-savvy]'))window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))};const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved&&(p.connect_group_access===true||['admin','facilitator'].includes(p.role));
+ const el=root();if(!el)return;el.onclick=event=>{if(event.target.closest('[data-sweet-savvy]'))window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))};const ticket=++generation,accessEpoch=api.epoch,p=api.profile,approved=!!p?.approved&&(p.connect_group_access===true||p.role==='admin');
  el.innerHTML=programLinks()+'<h2>Pastors Connect Groups</h2><p>You do not have to do ministry alone. Find a group for prayer, encouragement and mentoring.</p><p role="status">Loading groups…</p>';
  const current=()=>root()===el&&ticket===generation&&accessEpoch===api.epoch;
  try{
@@ -32,9 +32,9 @@ async function render(){
    if(!current())return;
    const privateReady=privateLoaded&&approved&&api.profile?.id===p.id&&api.profile?.approved;
    el.innerHTML=programLinks()+'<h2>Pastors Connect Groups</h2><p>You do not have to do ministry alone.</p>'+
-    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':p?.approved?'Pastors Connect Groups are reserved for pastors whose eligibility has been confirmed by Crossroads. Your account can use ministry resources, submit articles, and register for other events.':'Sign in with an approved pastor account to request Connect Group membership.')+'</p>')+
+    (privateReady?'<div class="choices" data-private><button id="all-groups">All groups</button><button id="my-groups">My Connect Groups</button></div>':'<p class="note">'+safe(api.checking?'Checking account access. Public groups are available.':approved&&!privateLoaded?'Loading private group details…':p?.approved?'Connect Groups are available to pastoral ministry roles and elders. Update your ministry roles in My Account. Individual membership requests are reviewed by group leaders.':'Sign in with a verified pastor or elder account to request Connect Group membership.')+'</p>')+
     (warning?'<p class="note" role="status">'+safe(warning)+'</p>':'')+'<p id="group-status" role="status" aria-live="polite"></p><div id="group-list"></div>';
-   if(privateReady&&['admin','facilitator'].includes(p.role)){
+   if(privateReady&&p.role==='admin'){
     const b=document.createElement('button');b.className='primary';b.dataset.private='';b.textContent='Open facilitator dashboard';b.onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}));el.querySelector('#group-list').before(b);
    }
    const list=el.querySelector('#group-list');

@@ -12,7 +12,7 @@ const topics=[
  ['Sustainable Stewardship','We steward our resources wisely.','Consider finances, people, facilities, succession, and ministry beyond one indispensable leader.','Choose one resource or responsibility that needs more careful stewardship.','Review the budget, volunteer capacity, succession, and younger-leader development. Choose one sustainable improvement.','1 Peter 4:10–11; 2 Timothy 2:2']
 ];
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eligible=p=>!!p?.approved&&(p.role==='admin'||(/\b(pastor|elder)\b/i.test(p.ministry_role||'')&&!/\b(wife|wives)\b/i.test(p.ministry_role||'')));
+const eligible=p=>!!p?.approved&&(p.role==='admin'||p.connect_group_access===true);
 const nav=p=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:p}));
 const blank=()=>({answers:Array(6).fill(null),priorities:[],church_name:api.profile?.church_name||'',observation:'',action:'',action_owner:'',partner:'',review_date:'',completed:false});
 let owner=null,draft=blank(),revision=0,updated=null,loaded=false,loading=false,busy=false,dirty=false,error='',notice='',seq=0,view='assessment',manualCopy='';

@@ -2,7 +2,7 @@
 window.cfAccount = (() => {
 'use strict';
 const base='https://cwpwvintxemnquiemnqw.supabase.co', key='sb_publishable_SFUz6g6RzJJOcHGt8tSloQ_GuXWvo9n';
-const columns='id,full_name,church_name,ministry_role,phone,role,approved,connect_group_access,sweet_savvy_access,message_email_opt_in,message_push_opt_in', PERIOD=30000, TIMEOUT=12000;
+const columns='id,full_name,church_name,ministry_role,ministry_roles,account_suspended,phone,role,approved,connect_group_access,sweet_savvy_access,message_email_opt_in,message_push_opt_in', PERIOD=30000, TIMEOUT=12000;
 let session=null, profile=null, checking=true, busy=false, mode='login', epoch=0, checkedAt=0, pending=null, pendingEpoch=-1, message='', storageWarning='', locallySignedOut=false, storageFailed=false, accessError='';
 const RECOVERY_KEY='cf-password-recovery',RECOVERY_URL='https://crossroads-fellowship-indiana.vercel.app/';
 let recoveryUser=null,recoveryUntil=0;
@@ -14,11 +14,13 @@ function recoveryActive(){return !!recoveryUser&&session?.user?.id===recoveryUse
 function openAccount(){if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',openAccount,{once:true});return}window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Account'}))}
 const drafts=new Map(), memory=new Map(), root=()=>document.getElementById('account');
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fields=value=>Object.fromEntries(['full_name','church_name','ministry_role','phone'].map(k=>[k,String(value?.[k]??'').trim().slice(0,k==='phone'?40:200)]));
-const ministryRoles=['Pastor','Lead / Senior Pastor','Associate / Assistant Pastor','Youth / Next Generation Pastor','Other Pastor','Deacon','Elder','Ministry Leader','Church Staff', 'Church Member',"Pastor's Wife",'Other' ];
-const roleSelect=value=>`<label>Church role<select name="ministry_role" required><option value="">Choose your role</option>${[...ministryRoles,...(value&&!ministryRoles.includes(value)?[value]:[])].map(role=>`<option value="${safe(role)}" ${role===value?'selected':''}>${safe(role)}</option>`).join('')}</select></label>`;
-const profileFields=values=>`<label>Full name<input name="full_name" autocomplete="name" required maxlength="200" value="${safe(values.full_name)}"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="40" value="${safe(values.phone)}"></label><label>Church<input name="church_name" autocomplete="organization" required maxlength="200" value="${safe(values.church_name)}"></label>${roleSelect(values.ministry_role)}`;
-const connectEligible=p=>!!p?.approved&&(p.connect_group_access===true||['admin','facilitator'].includes(p.role));
+const ministryRoles=["Lead/Senior Pastor", "Associate/Assistant Pastor", "Youth/Student Pastor", "Worship Pastor", "Executive Pastor", "Interim/Transitional Pastor", "Retired Pastor", "Other Pastor", "Elder", "Pastor's Wife", "Deacon", "Missionary", "Church Staff", "Other Ministry Leader", "Church Member"];
+const selectedRoles=value=>Array.isArray(value)?value:typeof value==='string'&&value?[value]:[];
+const formRoles=value=>Object.keys(value||{}).some(k=>k.startsWith('ministry_choice_'))?Object.entries(value).filter(([k])=>k.startsWith('ministry_choice_')).map(([,v])=>v):selectedRoles(value?.ministry_roles??value?.ministry_role);
+const fields=value=>({...Object.fromEntries(['full_name','church_name','phone'].map(k=>[k,String(value?.[k]??'').trim().slice(0,k==='phone'?40:200)])),ministry_roles:formRoles(value)});
+const roleSelect=value=>{const chosen=selectedRoles(value);return `<fieldset class="ministry-role-options"><legend>Ministry roles</legend><p>Select all that apply.</p>${[...ministryRoles,...(chosen.includes('Pastor')?['Pastor']:[])].map((role,i)=>`<label><input type="checkbox" name="ministry_choice_${i}" value="${safe(role)}" ${chosen.includes(role)?'checked':''}> ${safe(role)}${role==='Pastor'?' (existing classification — please choose a specific role)':''}</label>`).join('')}</fieldset>`};
+const profileFields=values=>`<label>Full name<input name="full_name" autocomplete="name" required maxlength="200" value="${safe(values.full_name)}"></label><label>Phone number<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="40" value="${safe(values.phone)}"></label><label>Church<input name="church_name" autocomplete="organization" required maxlength="200" value="${safe(values.church_name)}"></label>${roleSelect(values.ministry_roles??values.ministry_role)}`;
+const connectEligible=p=>!!p?.approved&&(p.connect_group_access===true||p.role==='admin');
 const storage={
  getItem(k){if(storageFailed)return memory.get(k)??null;try{return localStorage.getItem(k)}catch{storageFailed=true;storageWarning='Browser storage is unavailable. Sign-in lasts only for this visit.';return memory.get(k)??null}},
  setItem(k,v){memory.set(k,v);try{localStorage.setItem(k,v)}catch{storageFailed=true;storageWarning='Browser storage is unavailable. Sign-in lasts only for this visit.'}},
@@ -54,7 +56,7 @@ async function refresh(){
   // Approval and authorization role are never copied from signup metadata.
   const registration=user.user_metadata?.cf_signup_profile;
   if(registration&&typeof registration==='object'){
-   const values=fields(registration),patch=Object.fromEntries(Object.entries(values).filter(([k,v])=>v&&!row[k]));
+   const values=fields(registration),patch=Object.fromEntries(Object.entries(values).filter(([k,v])=>v&&(!Array.isArray(v)||v.length)&&(!row[k]||(Array.isArray(row[k])&&!row[k].length))));
    if(Object.keys(patch).length){const savedProfile=await client.from('profiles').update(patch).eq('id',id).select(columns).single();if(!valid(ticket,id))return null;if(savedProfile.error)throw savedProfile.error;row=savedProfile.data}
    const finished=await client.auth.updateUser({data:{cf_signup_profile:null}});if(!valid(ticket,id))return null;
    if(finished.error)message='Profile details saved. Registration cleanup will retry on the next check.';
@@ -76,7 +78,7 @@ async function requireAccess(level='approved'){
 async function req(path,method='GET',body,publicRequest=false){
  const inboxRequest=['/rest/v1/rpc/cf9_message_inbox','/rest/v1/rpc/cf10_notification_preferences','/rest/v1/rpc/cf10_push_config','/rest/v1/rpc/cf10_push_register','/rest/v1/rpc/cf10_push_disable','/rest/v1/rpc/cf10_push_state'].includes(path.split('?')[0]);
  const isPublic=publicRequest===true&&method==='GET'&&(path.startsWith('/rest/v1/connect_groups?')||path.startsWith('/rest/v1/cf4_events?')||path.startsWith('/rest/v1/resources?'));if(publicRequest&&!isPublic)throw Error('Invalid public request.');
- if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.includes('/rpc/cf7_')||path.includes('/rpc/cf23_')||path.includes('/rpc/cf25_')||path.includes('/rpc/cf8_set_account_access')||path.includes('/rpc/cf8_update_sweet_savvy_meeting')||(!inboxRequest&&path.startsWith('/rest/v1/rpc/cf9_message_'))||path.startsWith('/rest/v1/cf4_events'))?'admin':inboxRequest?'signedIn':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
+ if(!isPublic&&method!=='GET'){const expected=session?.user?.id;const current=await requireAccess((path.includes('/rpc/admin_set_access')||path.includes('/rpc/cf7_')||path.includes('/rpc/cf27_set_roles')||path.includes('/rpc/cf27_assign_leader')||path.includes('/rpc/cf23_')||path.includes('/rpc/cf25_')||path.includes('/rpc/cf8_set_account_access')||path.includes('/rpc/cf8_update_sweet_savvy_meeting')||(!inboxRequest&&path.startsWith('/rest/v1/rpc/cf9_message_'))||path.startsWith('/rest/v1/cf4_events'))?'admin':inboxRequest?'signedIn':'approved');if(current.id!==expected)throw Error('Your account changed. Please retry.');}
  if(!isPublic&&(!fresh()||(!profile.approved&&!inboxRequest)))throw Error('Access must be verified before continuing.');
  const ticket=epoch,id=profile?.id,headers={apikey:key,'Content-Type':'application/json'};
  if((path.startsWith('/rest/v1/cf4_events')||path.startsWith('/rest/v1/resource_submissions'))&&method!=='GET')headers.Prefer='return=representation';
@@ -116,9 +118,9 @@ async function signIn(email,password){
 }
 async function signUp(email,password,values){
  if(!client)throw Error('Account services unavailable.');
- const details=fields(values);if(!details.full_name||!details.church_name||details.phone.length<7||!ministryRoles.includes(details.ministry_role))throw Error('Provide your name, phone number, church, and church role.');
- locallySignedOut=false;const result=await client.auth.signUp({email,password,options:{emailRedirectTo:new URL('./',location.href).href.split('#')[0].split('?')[0],data:{cf_signup_profile:fields(values),cf_notification_preferences:['in_app','email','push','both'].includes(values.notification_choice)?values.notification_choice:'in_app'}}});
- if(result.error)throw result.error;mode='login';status('Registration submitted. Check your email to confirm, then sign in. Crossroads approval is required for protected features.');
+ const details=fields(values);if(!details.full_name||!details.church_name||details.phone.length<7||!details.ministry_roles.length||details.ministry_roles.some(r=>!ministryRoles.includes(r)))throw Error('Provide your name, phone number, church, and church role.');
+ locallySignedOut=false;const result=await client.auth.signUp({email,password,options:{emailRedirectTo:RECOVERY_URL,data:{cf_signup_profile:fields(values),cf_notification_preferences:['in_app','email','push','both'].includes(values.notification_choice)?values.notification_choice:'in_app'}}});
+ if(result.error)throw result.error;mode='login';status('Registration submitted. Check your email to confirm, then sign in. Email verification activates your account automatically during beta testing. Individual groups still require membership approval.');
  // Email confirmation commonly returns no session. Never attempt an anonymous profile write.
  if(result.data.session){session=result.data.session;invalidate();await refresh()}
 }
@@ -170,14 +172,14 @@ function render(){
   el.querySelector('#return-to-sign-in').onclick=()=>{mode='login';status('');render()};
  }else if(!session){
   el.insertAdjacentHTML('beforeend',`<article><h2>${mode==='login'?'Sign in':'Request an account'}</h2><form id="auth-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="8" required></label>${mode==='register'?'<p>Church members, deacons, elders, ministry leaders, church staff, pastors, and pastors’ wives are welcome to register.</p>'+profileFields({})+'<label>Message notifications (optional)<select name="notification_choice"><option value="in_app">In-app only — no email or push alerts</option><option value="email">Email</option><option value="push">Push notifications</option><option value="both">Email and push notifications</option></select></label><p>Messages are always available inside the app. You can change this choice in My Account. Push requires permission on each device after sign-in. Email alerts require Crossroads email delivery to be active.</p>':''}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Working…':mode==='login'?'Sign in':'Register'}</button></form>${mode==='login'?'<button class="back" id="forgot-password">Forgot password?</button>':''}<button class="back" id="switch-auth" ${busy?'disabled':''}>${mode==='login'?'Create an account':'Return to sign in'}</button></article>`);
-  if(authValues)for(const input of el.querySelectorAll('#auth-form input,#auth-form select'))input.value=authValues[input.name]||'';
+  if(authValues)for(const input of el.querySelectorAll('#auth-form input,#auth-form select')){if(input.type==='checkbox')input.checked=Object.hasOwn(authValues,input.name);else input.value=authValues[input.name]||'';}
   if(mode==='login')el.querySelector('#forgot-password').onclick=()=>{mode='reset';status('');render()};
   el.querySelector('#switch-auth').onclick=()=>{mode=mode==='login'?'register':'login';el.querySelector('#auth-form').reset();status('');render()};
   el.querySelector('#auth-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),currentMode=mode;void run(()=>currentMode==='register'?signUp(f.get('email').trim(),f.get('password'),Object.fromEntries(f)):signIn(f.get('email').trim(),f.get('password')))};
  }else{
   if(profile){
    const values=drafts.get(profile.id)||profile;
-   el.insertAdjacentHTML('beforeend',`<article><h2>${safe(profile.full_name||session.user.email||'Your profile')}</h2><p>${profile.approved?'Approved account':'Awaiting Crossroads approval'}</p><form id="profile-form" data-user="${safe(profile.id)}"><p>Email: ${safe(session.user.email)}</p>${profileFields(values)}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Saving…':'Save profile'}</button></form></article>`);
+   el.insertAdjacentHTML('beforeend',`<article><h2>${safe(profile.full_name||session.user.email||'Your profile')}</h2><p>${profile.approved?'Active account':profile.account_suspended?'Account suspended — contact Crossroads':'Confirm your email to activate your account'}</p><form id="profile-form" data-user="${safe(profile.id)}"><p>Email: ${safe(session.user.email)}</p>${profile.ministry_roles?.includes('Pastor')?'<p class="note">Please update your profile with your specific pastoral role. Your existing Pastor classification is preserved until you update it.</p>':''}${profileFields(values)}<button class="primary" ${busy||checking?'disabled':''}>${busy?'Saving…':'Save profile'}</button></form></article>`);
    el.querySelector('#profile-form').onsubmit=e=>{e.preventDefault();const values=fields(Object.fromEntries(new FormData(e.target)));void run(async()=>{
     const p=await requireAccess('signedIn'),ticket=epoch;
     const result=await client.from('profiles').update(values).eq('id',p.id).select(columns).single();
@@ -189,11 +191,12 @@ function render(){
   el.querySelector('#retry-account').onclick=()=>{status('');void refresh()};el.querySelector('#logout').onclick=()=>{void run(signOut)};
   if(fresh()&&profile.approved){el.insertAdjacentHTML('beforeend','<article data-private><h2>Contribute a ministry article</h2><button class="primary" id="article-submissions-link">My article submissions</button></article>');el.querySelector('#article-submissions-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Submissions'}))}
   if(fresh()&&window.cfHealth?.eligible(profile)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Healthy Church Pathway</h2><p>Complete your six-mark diagnostic, review your analysis, and save your next step.</p><button class="primary" id="health-pathway-link">My church health diagnostic</button></article>');el.querySelector('#health-pathway-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Assessment'}))}
-  if(fresh()&&connectEligible(profile))el.insertAdjacentHTML('beforeend','<article data-private><h2>Pastors Connect Groups</h2><p>Your pastor Connect Group access is approved. Open Groups to request membership.</p></article>');
+  if(fresh()&&connectEligible(profile))el.insertAdjacentHTML('beforeend','<article data-private><h2>Pastors Connect Groups</h2><p>Your ministry role makes you eligible for Connect Groups. Open Groups to request membership; the group leader or a Crossroads administrator will review it.</p></article>');
   if(fresh()){el.insertAdjacentHTML('beforeend','<section id="push-settings" data-private></section>');window.cfPush?.render();el.insertAdjacentHTML('beforeend','<article data-private><h2>Messages and prayer</h2><p>Read messages from Crossroads administrators or open prayer requests.</p><button class="primary" id="messages-link">Open messages</button> <button class="primary" id="prayer-account-link">Prayer requests</button></article>');el.querySelector('#messages-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Messages'}))}
   if(fresh())el.querySelector('#prayer-account-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Prayer'}));
-  if(fresh()&&profile.ministry_role==="Pastor's Wife"&&!profile.sweet_savvy_access&&profile.role!=='admin')el.insertAdjacentHTML('beforeend','<p class="note">Sweet &amp; Savvy access is available after Crossroads confirms your pastor’s wife eligibility.</p>');
+
   if(fresh()&&profile.approved&&(profile.sweet_savvy_access||profile.role==='admin')){el.insertAdjacentHTML('beforeend','<article data-private><h2>Sweet &amp; Savvy Connections</h2><p>Regional connections for pastors’ wives.</p><button class="primary" id="sweet-savvy-account-link">Open Sweet &amp; Savvy</button></article>');el.querySelector('#sweet-savvy-account-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'SweetSavvy'}))}
+  if(fresh()&&profile.approved){el.insertAdjacentHTML('beforeend','<article data-private><h2>Group leadership</h2><button class="primary" id="membership-review-link">Group membership approvals</button></article>');el.querySelector('#membership-review-link').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'MembershipApprovals'}))}
   if(fresh()&&profile.approved&&['admin','facilitator'].includes(profile.role)){el.insertAdjacentHTML('beforeend','<article data-private><h2>Connect Group leadership</h2><button class="primary" id="facilitator-dashboard">Open facilitator dashboard</button></article>');el.querySelector('#facilitator-dashboard').onclick=()=>window.dispatchEvent(new CustomEvent('cf:navigate',{detail:'Facilitator'}))}
   if(fresh()&&profile.approved&&profile.role==='admin'){
    el.insertAdjacentHTML('beforeend',`<article data-private><h2>Administrator dashboard</h2><p><button class="primary" id="approval-center-link">Approval center — all pending approvals</button></p><button type="button" class="primary" id="article-review-link">Review article submissions</button> <button type="button" class="primary" id="events-dashboard">Manage events</button> <button class="primary" id="prayer-review-link">Review prayer requests</button> <button class="primary" id="users" ${busy?'disabled':''}>Manage accounts</button></article>`);
@@ -227,5 +230,5 @@ window.addEventListener('offline',()=>{checking=false;invalidate();status('Offli
 document.addEventListener('visibilitychange',()=>{if(document.hidden){checking=false;invalidate()}else void refresh()});
 window.addEventListener('pagehide',()=>{checking=false;invalidate()});window.addEventListener('pageshow',()=>{void refresh()});
 setInterval(()=>{if(!document.hidden)void refresh()},PERIOD);setTimeout(()=>{void refresh()},0);
-return {render,req,churchRoleField:roleSelect,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
+return {render,req,churchRoleField:roleSelect,formRoles,pushRequest,manuscript,publicDocument,refresh,requireAccess,signIn,signUp,signOut,get profile(){return fresh()?profile:null},get signedIn(){return !!session},get epoch(){return epoch},get checking(){return checking}};
 })();

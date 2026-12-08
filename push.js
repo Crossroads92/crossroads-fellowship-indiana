@@ -8,7 +8,7 @@ let preferenceDraft=null,emailFormOpen=false,emailPasswordDraft='',emailDraftTim
 // A short-lived draft survives routine access checks; never use browser storage for credentials.
 function clearEmailDraft(){emailPasswordDraft='';clearTimeout(emailDraftTimer);emailDraftTimer=null}
 function rememberEmailDraft(value){clearEmailDraft();emailPasswordDraft=value;if(value)emailDraftTimer=setTimeout(()=>{clearEmailDraft();const field=root()?.querySelector('[name=app_password]');if(field)field.value=''},120000)}
-let seq=0,owner=null,config=null,enabled=false,busy=false,loading=false,notice='';
+let seq=0,owner=null,config=null,enabled=false,busy=false,loading=false,notice='',loadError=false;
 function token(create=false){try{let value=localStorage.getItem(KEY);if(!value&&create){value=crypto.randomUUID();localStorage.setItem(KEY,value)}return value}catch{if(create)throw Error('Device storage must be available to enable push notifications.');return null}}
 function bytes(key){const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
 function draw(){
@@ -57,17 +57,17 @@ function draw(){
  });
 }
 async function load(){
- const p=api.profile;if(!root()||!p||busy)return;const ticket=++seq;loading=true;draw();
+ const p=api.profile;if(!root()||!p||busy)return;const ticket=++seq,accessEpoch=api.epoch;loading=true;draw();
  try{
   const cfg=await api.req('/rest/v1/rpc/cf10_push_config');let active=false;
   if(supported()&&token()){const registration=await navigator.serviceWorker.getRegistration('./'),subscription=await registration?.pushManager.getSubscription();if(subscription){const state=await api.req('/rest/v1/rpc/cf10_push_state?device_token='+encodeURIComponent(token()));active=state.enabled===true}}
-  if(ticket!==seq||api.profile?.id!==p.id)return;config=cfg;enabled=active;
- }catch(e){if(ticket===seq)notice=e.message||'Notification settings could not load.'}
+  if(ticket!==seq||api.profile?.id!==p.id)return;config=cfg;enabled=active;if(loadError){notice='';loadError=false}
+ }catch(e){if(ticket===seq&&api.profile?.id===p.id&&api.epoch===accessEpoch){notice=e.message||'Notification settings could not load.';loadError=true}}
  finally{if(ticket===seq){loading=false;draw()}}
 }
 async function disable(){try{if(token())await api.req('/rest/v1/rpc/cf10_push_disable','POST',{device_token:token()})}finally{if(supported()){const registration=await navigator.serviceWorker.getRegistration('./');await (await registration?.pushManager.getSubscription())?.unsubscribe()}}enabled=false;notice='Push notifications turned off on this device.'}
 async function run(action){if(busy||!api.profile)return;const actor=api.profile.id;busy=true;draw();try{await action()}catch(e){if(api.profile?.id===actor)notice=e.message||'Notifications could not be updated.'}finally{busy=false;if(api.profile?.id===actor){draw();void load()}}}
-function render(){const p=api.profile;if(!p)return;if(!p.approved||p.role!=='admin'){clearEmailDraft();emailFeedback=''}if(owner!==p.id){clearEmailDraft();emailFeedback='';owner=p.id;config=null;enabled=false;notice='';preferenceDraft=null;emailFormOpen=false}draw();if(!busy)void load()}
+function render(){const p=api.profile;if(!p)return;if(!p.approved||p.role!=='admin'){clearEmailDraft();emailFeedback=''}if(owner!==p.id){clearEmailDraft();emailFeedback='';owner=p.id;config=null;enabled=false;notice='';loadError=false;preferenceDraft=null;emailFormOpen=false}draw();if(!busy)void load()}
 async function beforeSignOut(){clearEmailDraft();emailFeedback='';if(token()&&supported())await disable()}
 async function dispatch(){try{if(api.profile?.role==='admin')await api.pushRequest('dispatch')}catch{/* Scheduled delivery retries queued notifications. */}}
 return {render,beforeSignOut,dispatch};
