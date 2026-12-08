@@ -1,0 +1,43 @@
+{
+  "file": "healthy-church-playbook.pdf",
+  "edition": "October 2026",
+  "sha256": "b74ef0dfa4ce5bf58a8ab77a3a9e638f31d85f4b7173d70f59cc37d1f923a01e",
+  "pdfPages": 36,
+  "plays": {
+    "S1": {
+      "title": "Clarify Mission, Purpose, and Direction",
+      "page": 16,
+      "pdfPage": 18
+    },
+    "S2": {
+      "title": "Lead a Focused Strengthening Process",
+      "page": 17,
+      "pdfPage": 19
+    },
+    "S3": {
+      "title": "Build a Leadership Development Pathway",
+      "page": 18,
+      "pdfPage": 20
+    },
+    "S4": {
+      "title": "Align Age-Appropriate Discipleship",
+      "page": 19,
+      "pdfPage": 21
+    },
+    "S5": {
+      "title": "Align Stewardship with Mission",
+      "page": 20,
+      "pdfPage": 22
+    },
+    "S6": {
+      "title": "Engage the Right Strengthening Partner",
+      "page": 21,
+      "pdfPage": 23
+    },
+    "M1": {
+      "title": "Map Local, Statewide, and Global Mission",
+      "page": 23,
+      "pdfPage": 25
+    }
+  }
+}
