@@ -27,9 +27,10 @@ function draw(){
   item.innerHTML=`<h2>${safe(p.full_name||'Unnamed account')}</h2><p>${safe(p.church_name)}<br>${safe((p.ministry_roles||[p.ministry_role]).join(', ')||'Church role not provided')}</p><p>${safe(p.email)}${p.phone?'<br>'+safe(p.phone):''}</p><p class="status-badge">${p.approved?'Active':p.account_suspended?'Suspended':'Unverified'} / ${safe(p.role)}</p><details ${expanded.has(p.id)?'open':''}><summary>Edit participant</summary><div data-account-edit></div></details>`;
   const details=item.querySelector('details');details.ontoggle=()=>{if(details.open)expanded.add(p.id);else expanded.delete(p.id)};
   const edit=item.querySelector('[data-account-edit]'),draft=drafts.get(p.id)||{};
-  const form=document.createElement('form');form.innerHTML=api.churchRoleField(draft.ministry_roles??p.ministry_roles)+'<p class="muted">Ministry roles automatically determine group eligibility. Individual memberships still require group approval.</p><button class="primary">Save ministry roles</button>';
+  const form=document.createElement('form');form.innerHTML=api.churchRoleField(draft.ministry_roles??p.ministry_roles,true,api.roleEditorIsOpen?.(p.id))+'<p class="muted">Ministry roles automatically determine group eligibility. Individual memberships still require group approval.</p><button class="primary">Save ministry roles</button>';
+  api.bindRoleEditors?.(form,p.id,p);
   form.onchange=()=>drafts.set(p.id,{...(drafts.get(p.id)||{}),ministry_roles:api.formRoles(Object.fromEntries(new FormData(form))),expected_roles:draft.expected_roles??p.ministry_roles});
-  form.onsubmit=e=>{e.preventDefault();const value=api.formRoles(Object.fromEntries(new FormData(form)));void perform(()=>api.req('/rest/v1/rpc/cf27_set_roles','POST',{target_user:p.id,new_roles:value,expected_roles:drafts.get(p.id)?.expected_roles??p.ministry_roles}),p.id,'Ministry roles saved.')};edit.append(form);
+  form.onsubmit=e=>{e.preventDefault();const value=api.formRoles(Object.fromEntries(new FormData(form))),warning=api.roleChangeWarning?.(p,value,'this participant’s');if(warning&&!confirm(warning+' Save these roles?'))return;void perform(()=>api.req('/rest/v1/rpc/cf27_set_roles','POST',{target_user:p.id,new_roles:value,expected_roles:drafts.get(p.id)?.expected_roles??p.ministry_roles}),p.id,'Ministry roles saved.')};edit.append(form);
   if(p.id!==api.profile.id){
    const access=draft.access||p,f=document.createElement('form');
    f.innerHTML=`<label>Account access role<select name="role">${[['member','Registered user'],['facilitator','Connect Group facilitator'],['admin','Administrator']].map(([v,t])=>option(v,t,access.role)).join('')}</select></label><label><input type="checkbox" name="account_suspended" ${access.account_suspended?'checked':''}> Suspend this account</label><p>General access activates after email verification. Connect Group eligibility: ${p.connect_group_access?'Yes':'No'}. Sweet &amp; Savvy eligibility: ${p.sweet_savvy_access?'Yes':'No'}.</p><button class="primary">Save access</button>`;
@@ -56,7 +57,7 @@ async function load(preserveNotice=false){
 }
 async function perform(action,target,success){
  if(busy||!admin())return;const id=api.profile.id;busy=true;notice='Saving…';draw();
- try{await action();if(!admin()||api.profile.id!==id)return;drafts.delete(target);notice=success}
+ try{await action();if(!admin()||api.profile.id!==id)return;drafts.delete(target);api.closeRoleEditor?.(target);notice=success}
  catch(e){if(api.profile?.id===id)notice=e.message||'Could not save. Refresh accounts before retrying.'}
  finally{busy=false;if(root()&&admin()&&api.profile.id===id)await load(true);else draw()}
 }
