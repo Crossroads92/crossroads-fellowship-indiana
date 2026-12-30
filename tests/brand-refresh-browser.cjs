@@ -1,0 +1,62 @@
+/* Isolated responsive UI tests; all database/API traffic intercepted, no production access. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const root=path.resolve(__dirname,'..'),errors=[],requests=[];
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.pdf':'application/pdf','.woff2':'font/woff2','.mjs':'text/javascript','.json':'application/json'};
+const server=http.createServer((req,res)=>{let file=new URL(req.url,'http://localhost').pathname;if(file==='/')file='/index.html';const local=path.resolve(root,'.'+file);if(!local.startsWith(root+path.sep)){res.writeHead(403).end();return}fs.readFile(local,(err,bytes)=>{if(err){res.writeHead(404).end();return}res.setHeader('Content-Type',mime[path.extname(local)]||'application/octet-stream');res.end(bytes)})});
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
+ try{
+ const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ await ctx.route('**/*',async route=>{
+  const url=new URL(route.request().url());if(url.origin===origin)return route.continue();
+  if(url.hostname!=='cwpwvintxemnquiemnqw.supabase.co')return route.abort();
+  requests.push({path:url.pathname,method:route.request().method(),auth:route.request().headers().authorization});
+  const data=url.pathname==='/rest/v1/connect_groups'?[{id:'fixture',name:'Fixture Connect Group',region:'Indiana',description:'Encourage pastors',facilitator_name:'Fixture Facilitator',meeting_schedule:'Monthly',meeting_location:'Church',status:'active'}]:[];
+  return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},body:JSON.stringify(data)});
+ });
+ const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(origin);await p.getByRole('heading',{name:'So no church labors alone.'}).waitFor();
+ await p.evaluate(()=>document.fonts.ready);
+ assert.equal(await p.locator('header img').getAttribute('src'),'horizontal.png');
+ assert.equal(await p.locator('.app-header').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(252, 169, 21)');
+ assert.equal(await p.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(254, 232, 195)');
+ assert.equal(await p.locator('.pathway-grid .tile').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(45, 60, 70)');
+ assert.ok(await p.evaluate(()=>document.fonts.check('400 32px Anton')&&document.fonts.check('500 16px Inter')));
+ assert.deepEqual(await p.locator('#nav button').allTextContents(),['Home','Groups','Events','Resources','Account']);
+ const fits=async(name)=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' horizontal overflow');
+ const screenshot=async(name)=>{if(process.env.BRAND_SCREENSHOT_DIR){fs.mkdirSync(process.env.BRAND_SCREENSHOT_DIR,{recursive:true});await p.screenshot({path:path.join(process.env.BRAND_SCREENSHOT_DIR,name+'.png'),animations:'disabled'})}};
+ const nav=async name=>{await p.locator('#nav').getByRole('button',{name,exact:true}).click();};
+ await fits('iPhone home');await screenshot('home-phone');
+ await p.setViewportSize({width:320,height:700});await fits('small phone home');
+ await p.setViewportSize({width:820,height:1180});await fits('iPad home');await screenshot('home-ipad');
+ await p.setViewportSize({width:1280,height:900});await fits('desktop home');await screenshot('home-desktop');
+ await p.setViewportSize({width:390,height:844});
+ await p.getByRole('button',{name:'Share this app'}).click();await p.getByRole('dialog').waitFor();
+ assert.equal(await p.locator('#share-app-link').inputValue(),'https://crossroads-fellowship-indiana.vercel.app/');
+ await p.locator('#close-app-share').click();assert.equal(await p.locator('#share-app-dialog').evaluate(e=>e.open),false);
+ await p.getByRole('button',{name:'Find your next faithful step'}).click();
+ assert.ok(p.url().endsWith('#healthy-pathway'));await fits('health pathway');
+ await nav('Home');await p.getByRole('button',{name:/Ministry tools/}).click();
+ await p.getByLabel('Total annual church income ($)',{exact:true}).fill('100000');await p.locator('[data-field="amt0"]').fill('45000');assert.equal(await p.locator('#pct0').textContent(),'45.0%');await fits('Budget');
+ await nav('Resources');await p.getByRole('heading',{name:'Ministry Resource Library'}).waitFor();
+ await p.getByRole('button',{name:'Refresh library',exact:true}).waitFor();
+ assert.equal(await p.locator('.resource-category').count(),8);
+ await fits('Resources');await screenshot('resources-phone');
+ await p.getByRole('button',{name:'Leadership',exact:true}).click();
+ assert.equal(await p.locator('#list article').count(),4);
+ await p.locator('#search').fill('Strong Marriages');assert.equal(await p.locator('#list article').count(),1);
+ assert.equal(await p.locator('#list h3').textContent(),'Strong Marriages, Strong Ministries');
+ await nav('Groups');await p.getByRole('heading',{name:'Pastors Connect Groups'}).waitFor();await fits('Groups');
+ await nav('Events');await p.getByRole('heading',{name:'Events',exact:true}).first().waitFor();await fits('Events');
+ await nav('Account');try{await p.getByRole('heading',{name:/My Account/i}).waitFor({timeout:10000})}catch(e){console.log('Account debug',await p.locator('main').innerText(),errors);throw e}await fits('Account');await screenshot('account-phone');
+ assert.equal(await p.locator('#auth-form input[name="email"]').count(),1);
+ assert.equal(await p.locator('#nav .active').innerText(),'Account');
+ assert.equal(requests.filter(r=>r.method!=='GET').length,0);
+ assert.ok(requests.filter(r=>r.path==='/rest/v1/resources').every(r=>!r.auth));
+ assert.deepEqual(errors,[]);
+ console.log('PASS: iPhone (320/390px), iPad (820px), desktop (1280px) layouts; font load; no horizontal overflow; Home/Pathway/Budget, share, signed-out resource search, Groups, Events, Account, navigation, no production traffic.');
+ await ctx.close();
+ }finally{await browser.close();server.close()}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});

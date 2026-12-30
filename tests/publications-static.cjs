@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),context={window:{}};vm.runInNewContext(f
 const papers=context.window.cfPublications.papers,manifest=JSON.parse(fs.readFileSync(path.join(root,'PUBLICATION-SOURCES.json')));
 assert.equal(papers.length,15);assert.equal(new Set(papers.map(x=>x[2])).size,15);
 for(const row of manifest){const data=fs.readFileSync(path.join(root,row.file));assert.equal(data.subarray(0,5).toString(),'%PDF-');assert.equal(crypto.createHash('sha256').update(data).digest('hex'),row.sha256)}
-const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8'),worker={self:{addEventListener(){}}};vm.runInNewContext(sw+';globalThis.releaseAssets=assets;globalThis.releaseCache=CACHE;',worker);assert.equal(worker.releaseCache,'cf-40-beta1-build30-a1');
+const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8'),worker={self:{addEventListener(){}}};vm.runInNewContext(sw+';globalThis.releaseAssets=assets;globalThis.releaseCache=CACHE;',worker);assert.equal(worker.releaseCache,'cf-40-beta1-build31-brand1');
 for(const asset of worker.releaseAssets){if(asset==='./')continue;assert.ok(fs.existsSync(path.join(root,asset.split('?')[0])),asset)}
 for(const p of papers)assert.ok(worker.releaseAssets.includes(p[2]));
 assert.ok(worker.releaseAssets.includes('publications.js?v=4.0-beta1-b30-a1'));

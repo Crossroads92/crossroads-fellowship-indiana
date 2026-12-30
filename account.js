@@ -29,7 +29,7 @@ function roleChangeWarning(person,roles,subject='your'){
 const roleSelect=(value,collapsed=true,open=false)=>{const chosen=selectedRoles(value),id='ministry-roles-'+(++roleEditorId);return `<div class="ministry-picker">${collapsed?`<p class="muted" data-role-summary>Ministry roles: ${safe(chosen.join(', ')||'Not selected')}</p><button type="button" class="back" data-ministry-toggle aria-expanded="${open}" aria-controls="${id}">${open?'Close ministry roles':'Edit ministry roles'}</button>`:''}<fieldset id="${id}" class="ministry-role-options" ${collapsed&&!open?'hidden':''}><legend>Ministry roles</legend><p>Select all that apply.</p>${[...ministryRoles,...(chosen.includes('Pastor')?['Pastor']:[])].map((role,i)=>`<label><input type="checkbox" name="ministry_choice_${i}" value="${safe(role)}" ${chosen.includes(role)?'checked':''}> ${safe(role)}${role==='Pastor'?' (existing classification — please choose a specific role)':''}</label>`).join('')}</fieldset><p class="note" data-role-warning role="status" hidden></p></div>`};
 function closeRoleEditor(key=session?.user?.id){
  roleEditorState.delete(key);
- const form=root()?.querySelector('#profile-form');if(form?.dataset.user!==key)return;
+ const form=root()?.querySelector('#profile-form');if(!form||form.dataset.user!==key)return;
  const fieldset=form.querySelector('.ministry-role-options'),button=form.querySelector('[data-ministry-toggle]');
  if(fieldset)fieldset.hidden=true;if(button){button.setAttribute('aria-expanded','false');button.textContent='Edit ministry roles'}
 }
