@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#252a27">
+<title>Ministry Resource Library | Crossroads Fellowship Indiana</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="resource-library.css?v=preview-1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to resources</a>
+<header class="site-header">
+ <div class="wrap header-inner">
+  <a href="https://www.crossroadsfellowship.us/" aria-label="Crossroads Fellowship home"><img src="horizontal.png" alt="Crossroads Fellowship" width="274"></a>
+  <nav aria-label="Website navigation"><a href="https://www.crossroadsfellowship.us/pathway">Pathway</a><a href="https://www.crossroadsfellowship.us/media-resources">Media &amp; Resources</a><a href="https://www.crossroadsfellowship.us/contact-us">Contact Us</a></nav>
+  <a class="small-button" href="https://crossroads-fellowship-indiana.vercel.app/#resources">Open the app ↗</a>
+ </div>
+</header>
+<div class="preview-bar">PREVIEW · Shared resource library · Not the live website</div>
+<main id="main">
+ <section class="hero">
+  <div class="wrap hero-inner">
+   <div><p class="eyebrow">CROSSROADS FELLOWSHIP / STRENGTHEN</p>
+    <h1>Ministry Resource<br class="desktop-break"> Library</h1>
+    <p class="intro">Biblically faithful. Practically helpful. Missionally focused.</p>
+    <p>Discover articles, white papers, ministry tools, and conversations to help pastors and church leaders strengthen their churches.</p>
+   </div>
+   <div class="hero-aside"><span class="accent">ONE LIBRARY. TWO PLACES.</span><p>Resources published in the Crossroads app are available here too. Browse freely, no account required.</p><a href="#browse">Explore the library <span aria-hidden="true">↓</span></a></div>
+  </div>
+ </section>
+ <section id="browse" class="wrap library">
+  <div class="section-heading"><div><p class="eyebrow dark">FIND WHAT YOU NEED</p><h2>Browse by category</h2></div><button type="button" id="refresh" class="text-button">Refresh library ↻</button></div>
+  <div id="category-list" role="group" aria-label="Resource categories" class="categories"></div>
+  <div class="search-row"><label for="search">Search the library</label><input id="search" type="search" placeholder="Search title, topic, author, or publication number"><button type="button" id="clear" class="text-button">Clear filters</button></div>
+  <p id="sync-status" class="status" aria-live="polite">Loading the latest published resources…</p>
+  <section id="featured" hidden aria-labelledby="latest-heading"><p class="eyebrow dark">LATEST RESOURCE</p><h2 id="latest-heading" class="sr-only">Latest resource</h2><div id="featured-card"></div></section>
+  <div class="section-heading results-heading"><h2 id="results-heading">All resources</h2><p id="result-count" role="status"></p></div>
+  <div id="results" class="results"></div>
+  <noscript><p>This library needs JavaScript for search and publication updates. <a href="https://crossroads-fellowship-indiana.vercel.app/#resources">Open the Crossroads app</a>.</p></noscript>
+ </section>
+ <section class="contribute"><div class="wrap contribute-inner"><div><p class="eyebrow dark">PASTORS HELPING PASTORS</p><h2>Share what you’re learning.</h2><p>If you have a helpful resource for fellow pastors, submit it for editorial review through the Crossroads app.</p></div><a class="button" href="https://crossroads-fellowship-indiana.vercel.app/#contribute">Contribute a resource ↗</a></div></section>
+</main>
+<footer><div class="wrap footer-inner"><span>Crossroads Fellowship of Churches, Indiana</span><a href="https://www.crossroadsfellowship.us/">Return to website</a></div></footer>
+<script src="publications.js?v=4.0-beta1-b30-a1"></script>
+<script src="public-resource-catalog.js?v=shared-library-preview-1"></script>
+<script src="resource-library-page.js?v=preview-1"></script>
+</body>
+</html>
