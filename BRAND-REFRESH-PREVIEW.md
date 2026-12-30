@@ -1,6 +1,6 @@
-# Crossroads website-matched app design preview
+# Build 31 — Crossroads website-matched app design
 
-Preview-only branch based on the released Build 30 constitution update. No Webflow changes, Supabase changes, native App Store release, or production merge. The shared-resource-library preview is independent and remains unmerged.
+The visual refresh was approved by the owner on December 30, 2026, for the Build 31 production web-app release based on Build 30. No Webflow changes, Supabase changes, or native App Store release. The shared-resource-library preview is independent and remains unmerged.
 
 ## Changes
 
@@ -15,4 +15,6 @@ Preview-only branch based on the released Build 30 constitution update. No Webfl
 
 - Static checks: exact tokens, contrast ratios for main text pairs, fonts/manifest/cache, all fifteen original PDF signatures/hashes, app syntax, share functionality, and health question bank.
 - Local Chromium at 320/390px phone, 820px iPad, 1280px desktop: no horizontal overflow; fonts rendered; header, CTA, nav, categories, signed-out Account, worksheet calculation, resource search, Groups and Events checked. Supabase traffic intercepted by fixtures; no production writes or account sign-ins.
-- Review the provided screenshots and authorized Vercel preview before production. Device-specific real iPhone/iPad, authenticated account/notification checks, and offline install check still required before production.
+- Owner approved the preview following visual and local browser checks. Real iPhone/iPad and authenticated notification delivery remain manual acceptance checks. The release only changes presentation plus the isolated signed-out Account guard.
+
+Build 31 release preflight also passed the isolated installed service-worker cache test (offline shell, local fonts, original PDF reads and retry message), multi-role registration and role-editor tests, admin directory UI/access-loss fixture, and expanded health-reflection account isolation. An older general behavior fixture lacks the current notification configuration RPC route; it was not counted as a pass. No real users were signed in and no production test writes were made.
